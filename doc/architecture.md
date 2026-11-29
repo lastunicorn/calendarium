@@ -28,7 +28,7 @@ What the app does is in use cases, between the UI and the domain, in the context
 - The workspace is held outside React by its store (`useCases/shared/workspaceStore.ts`: `current`, `subscribe`, `apply`), which applies `workspaceReducer`'s commands, the only way it changes, and saves what changed once an event's commands are applied ([persistence.md](persistence.md#storage)); `ui/useWorkspace` reads it through `useSyncExternalStore`. The commands that need nothing more (`openProject`, `renameProject`, `updateOptions`) are applied to the store as they are, with no module of their own.
 - Each context's use cases have one entry point, which binds them to the store and the ports: `bindWorkspaceUseCases(store, ports)` (`workspace/useCases/index.ts`), whose return type is `WorkspaceUseCases`.
 - The composition root binds them once: `appUseCases(ports)` (`src/appUseCases.ts`, beside `main.tsx`) loads the workspace (`loadWorkspace`), makes its store with `queueMicrotask` as its `schedule`, and binds; `main.tsx` calls it once, outside rendering, so the workspace is loaded (and the data of 3 to 5 migrated) once, and gives it to `UseCasesContext` (`ui/useCases.ts`, typed `AppUseCases`, with no default), which components read with `useUseCases()`. New ids are made, and the clock read for a command, only in the use cases, which event handlers run, never in a render or a state updater.
-- Until each action is a use case, the UI still reaches the ports for the rest, through `PortsContext` ([below](#srcports)): saving a project file, printing, the error boundary's rescue and the preferences.
+- Until each action is a use case, the UI still reaches the ports for the rest, through `PortsContext` ([below](#srcports)): printing and the preferences.
 
 ## Layouts as plugins
 
@@ -64,7 +64,7 @@ The generic subdomains: calendar, languages and paper, knowing nothing of layout
 
 ### Environment
 
-What the app reads from where it runs, today's year and the browser's language, is an `Environment` (`environment.ts`), a value the use cases take from the environment port (`EnvironmentAccess`, [below](#srcports)), as the error boundary still does, and pass down: `commonDefaults(env)`, each spec's `defaults(env)`, `defaultLayoutOptions`, `hasDefaultOptions`, `parseOptions`, the parsing of a serialized project or a project file, and `loadWorkspace` require it, so nothing in the domain reads the clock, and tests pass a fixed one (`TEST_ENV`, `src/test/environment.ts`); `src/layers.test.ts` fails on a `new Date(` or `navigator` read anywhere but the port, outside tests ([the layers test](#the-layers-test)).
+What the app reads from where it runs, today's year and the browser's language, is an `Environment` (`environment.ts`), a value the use cases take from the environment port (`EnvironmentAccess`, [below](#srcports)) and pass down: `commonDefaults(env)`, each spec's `defaults(env)`, `defaultLayoutOptions`, `hasDefaultOptions`, `parseOptions`, the parsing of a serialized project or a project file, and `loadWorkspace` require it, so nothing in the domain reads the clock, and tests pass a fixed one (`TEST_ENV`, `src/test/environment.ts`); `src/layers.test.ts` fails on a `new Date(` or `navigator` read anywhere but the port, outside tests ([the layers test](#the-layers-test)).
 
 ### Languages
 

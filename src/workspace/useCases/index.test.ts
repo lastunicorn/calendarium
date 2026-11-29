@@ -74,4 +74,13 @@ describe('bindWorkspaceUseCases', () => {
 		expect(useCases.confirmOverwrite(outcome.pending).kind).toBe('opened')
 		expect(openProject(current())?.name).toBe('Office')
 	})
+
+	it('binds saving a file, and listing the stored projects, to the ports', () => {
+		const { ports, useCases } = bound()
+		useCases.createProject({ name: 'Home', layout: 'yearly', open: true })
+		const [home] = useCases.listStoredProjects()
+		expect(home).toEqual(useCases.current().workspace.projects[FIRST])
+		useCases.saveProjectFile(home)
+		expect(ports.projectFiles.saved.map((file) => file.fileName)).toEqual(['home.json'])
+	})
 })

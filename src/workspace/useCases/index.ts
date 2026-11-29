@@ -1,11 +1,12 @@
 import type { Patch } from '../../core/data'
 import type { LayoutId, LayoutOptions } from '../../layouts'
 import type { Ports } from '../../ports'
-import type { ProjectId } from '../Project'
+import type { Project, ProjectId } from '../Project'
 import type { WorkspaceAction } from '../workspaceReducer'
 import { createProject, type CreateProjectInput } from './createProject'
 import { deleteProject } from './deleteProject'
 import { layoutDefaults } from './layoutDefaults'
+import { listStoredProjects } from './listStoredProjects'
 import {
 	confirmOverwrite,
 	openProjectFile,
@@ -13,6 +14,7 @@ import {
 	type PendingImport,
 } from './openProjectFile'
 import { resetOptions } from './resetOptions'
+import { saveProjectFile } from './saveProjectFile'
 import type { WorkspaceStore } from './shared/workspaceStore'
 
 // The workspace's use cases, behind this one entry point: the composition root makes the store and
@@ -44,7 +46,7 @@ export type UpdateLayoutOptions = <K extends LayoutId>(
  */
 export function bindWorkspaceUseCases(
 	store: WorkspaceStore,
-	ports: Pick<Ports, 'environment' | 'ids' | 'projectFiles'>,
+	ports: Pick<Ports, 'workspace' | 'environment' | 'ids' | 'projectFiles'>,
 ) {
 	const deps = { store, ...ports }
 
@@ -75,6 +77,10 @@ export function bindWorkspaceUseCases(
 		openProjectFile: (file: ChosenFile) => openProjectFile(deps, file),
 		confirmOverwrite: (pending: PendingImport) => confirmOverwrite(deps, pending),
 		layoutDefaults: <K extends LayoutId>(layout: K) => layoutDefaults(deps, layout),
+		saveProjectFile: (project: Project) => {
+			saveProjectFile(deps, project)
+		},
+		listStoredProjects: () => listStoredProjects(deps),
 	}
 }
 

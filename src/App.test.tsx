@@ -648,6 +648,20 @@ describe('App workspace', () => {
 	})
 })
 
+describe('App save document to a file', () => {
+	it('saves the open document to a file named after it', () => {
+		renderEmpty()
+		createProject('Home', 'yearly')
+		createProject('Desk', 'monthly')
+		clickAction('Save document to a file')
+		expect(ports.projectFiles.saved.map((file) => file.fileName)).toEqual(['desk.json'])
+		expect(JSON.parse(ports.projectFiles.saved[0].text)).toMatchObject({
+			name: 'Desk',
+			layout: 'monthly',
+		})
+	})
+})
+
 describe('App unsaved changes', () => {
 	it('says changes aren’t saved while storage is full, until a save is written again', async () => {
 		renderEmpty()

@@ -1,14 +1,13 @@
 import type { Ref } from 'react'
 
 import type { SaveFailure } from '../../ports/WorkspaceAccess'
-import { projectFile } from '../../workspace/projectFile'
 import { openProject, type Workspace } from '../../workspace/Workspace'
 import { LayoutIcon } from '../components/icons'
 import { ReadOnlyField } from '../fields/ReadOnlyField'
 import { TextField } from '../fields/TextField'
 import { LAYOUT_VIEWS } from '../layouts/registry'
 import type { MainContent } from '../main/mainContent'
-import { usePorts } from '../ports'
+import { useUseCases } from '../useCases'
 import { OverwriteProjectDialog } from './OverwriteProjectDialog'
 import { describeSaveFailure } from './projectFileNotices'
 import styles from './ProjectSection.module.css'
@@ -52,7 +51,7 @@ export function ProjectSection({
 	onFileOpened,
 	manageRef,
 }: ProjectSectionProps) {
-	const { projectFiles } = usePorts()
+	const { saveProjectFile } = useUseCases().workspace
 	const project = openProject(workspace)
 	const shown = content === 'preview' ? project : null
 	const fileOpener = useProjectFileOpener(onFileOpened)
@@ -63,9 +62,7 @@ export function ProjectSection({
 	}
 
 	function handleToolbarSave() {
-		if (project === null) return
-		const file = projectFile(project)
-		projectFiles.save(file.fileName, file.text)
+		if (project !== null) saveProjectFile(project)
 	}
 
 	return (

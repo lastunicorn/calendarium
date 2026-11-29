@@ -1,13 +1,9 @@
 import { Component, type ContextType, type ErrorInfo, type MouseEvent, type ReactNode } from 'react'
 
-import type { Ports } from '../../ports'
 import type { Project } from '../../workspace/Project'
-import { projectFile } from '../../workspace/projectFile'
-import { loadWorkspace } from '../../workspace/storage'
 import { APP_VERSION } from '../../workspace/version'
-import { projectList } from '../../workspace/Workspace'
-import { PortsContext } from '../ports'
 import { projectLabel } from '../projectLabel'
+import { UseCasesContext } from '../useCases'
 import styles from './AppErrorBoundary.module.css'
 
 interface AppErrorBoundaryProps {
@@ -26,15 +22,6 @@ function reloadPage() {
 	location.reload()
 }
 
-/** The stored projects, in `projectList` order; none when even reading them fails. */
-function storedProjects({ workspace, environment, ids }: Ports): Project[] {
-	try {
-		return projectList(loadWorkspace(workspace, environment.current(), ids))
-	} catch {
-		return []
-	}
-}
-
 /**
  * Catches an error anywhere in the app, which would otherwise leave a blank page, and says the
  * projects are safe: it offers to reload, and to save each stored project to a file, so they can
@@ -42,8 +29,10 @@ function storedProjects({ workspace, environment, ids }: Ports): Project[] {
  * (`PreviewErrorBoundary`), which keeps the sidebar working.
  */
 export class AppErrorBoundary extends Component<AppErrorBoundaryProps, AppErrorBoundaryState> {
-	static contextType = PortsContext
-	declare context: ContextType<typeof PortsContext>
+	// The use cases, to list the stored projects and save them; none without a `UseCasesContext`,
+	// then nothing is offered to save, rather than failing again while showing the error.
+	static contextType = UseCasesContext
+	declare context: ContextType<typeof UseCasesContext>
 
 	state: AppErrorBoundaryState = { error: null, projects: [] }
 
@@ -51,10 +40,10 @@ export class AppErrorBoundary extends Component<AppErrorBoundaryProps, AppErrorB
 		return { error: error instanceof Error ? error : new Error(String(error)) }
 	}
 
-	// The projects are read here, not above: a static method can't reach the ports.
+	// The projects are read here, not above: a static method can't reach the use cases.
 	componentDidCatch(error: unknown, info: ErrorInfo) {
 		console.error('Calendarium failed to render:', error, info.componentStack)
-		this.setState({ projects: storedProjects(this.context) })
+		this.setState({ projects: this.context?.workspace.listStoredProjects() ?? [] })
 	}
 
 	handleReloadClick = () => {
@@ -64,8 +53,7 @@ export class AppErrorBoundary extends Component<AppErrorBoundaryProps, AppErrorB
 	handleSaveClick = (event: MouseEvent<HTMLButtonElement>) => {
 		// Each button carries its project's index in `projects`.
 		const project = this.state.projects[Number(event.currentTarget.dataset.index)]
-		const file = projectFile(project)
-		this.context.projectFiles.save(file.fileName, file.text)
+		this.context?.workspace.saveProjectFile(project)
 	}
 
 	render() {

@@ -1,13 +1,13 @@
 import { fireEvent, render, screen, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { appUseCases } from '../../appUseCases'
 import { defaultLayoutOptions } from '../../layouts'
 import { TEST_ENV } from '../../test/environment'
 import { testPorts, type TestPorts } from '../../test/ports'
 import type { Project } from '../../workspace/Project'
 import { serializeProject } from '../../workspace/projectDocument'
-import { projectFile } from '../../workspace/projectFile'
-import { PortsContext } from '../ports'
+import { UseCasesContext } from '../useCases'
 import { AppErrorBoundary } from './AppErrorBoundary'
 
 const WORK: Project = {
@@ -32,14 +32,14 @@ function Broken(): never {
 	throw new Error('Something broke')
 }
 
-/** The boundary around a child that fails, on `ports`. */
+/** The boundary around a child that fails, with the use cases bound to `ports`. */
 function renderBroken(reload = vi.fn(), ports = testPorts()) {
 	render(
-		<PortsContext value={ports}>
+		<UseCasesContext value={appUseCases(ports)}>
 			<AppErrorBoundary reload={reload}>
 				<Broken />
 			</AppErrorBoundary>
-		</PortsContext>,
+		</UseCasesContext>,
 	)
 	return reload
 }
@@ -77,6 +77,17 @@ describe('AppErrorBoundary', () => {
 		expect(reload).toHaveBeenCalledOnce()
 	})
 
+	it('shows the error without use cases, offering nothing to save', () => {
+		render(
+			<AppErrorBoundary>
+				<Broken />
+			</AppErrorBoundary>,
+		)
+		expect(screen.getByRole('alert')).not.toBeNull()
+		expect(screen.getByRole('button', { name: 'Reload' })).not.toBeNull()
+		expect(screen.queryByRole('list')).toBeNull()
+	})
+
 	it('lists no projects when none are stored', () => {
 		renderBroken()
 		expect(screen.queryByRole('list')).toBeNull()
@@ -93,6 +104,8 @@ describe('AppErrorBoundary', () => {
 			'Untitled — Daily',
 		])
 		fireEvent.click(screen.getByRole('button', { name: 'Save Work 2027 — Weekly to a file' }))
-		expect(ports.projectFiles.saved).toEqual([projectFile(WORK)])
+		expect(ports.projectFiles.saved).toEqual([
+			{ fileName: 'work-2027.json', text: serializeProject(WORK, { pretty: true }) },
+		])
 	})
 })
