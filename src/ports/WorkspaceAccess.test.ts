@@ -60,6 +60,18 @@ describe('BROWSER_WORKSPACE', () => {
 		expect(BROWSER_WORKSPACE.projects()).toEqual([{ id: 'a', text: 'one' }])
 	})
 
+	it('lists no project whose key is gone by the time it is read, as another tab may remove it', () => {
+		const storage = memoryStorage()
+		storage.setItem('calendarium-document:a', 'one')
+		storage.setItem('calendarium-document:b', 'two')
+		const getItem = storage.getItem
+		vi.stubGlobal('localStorage', {
+			...storage,
+			getItem: (key: string) => (key === 'calendarium-document:a' ? null : getItem(key)),
+		})
+		expect(BROWSER_WORKSPACE.projects()).toEqual([{ id: 'b', text: 'two' }])
+	})
+
 	it('says why a write was refused', () => {
 		vi.spyOn(localStorage, 'setItem').mockImplementation(() => {
 			throw new DOMException('Full', 'QuotaExceededError')

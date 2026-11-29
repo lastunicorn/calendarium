@@ -40,13 +40,16 @@ export default defineConfig({
 			exclude: ['src/**/*.test.*', 'src/test/**', 'src/main.tsx', 'src/**/*.d.ts'],
 			reporter: ['text-summary', 'html'],
 			// A little under the measured values, so they catch regressions only: the domain folders
-			// (a layout's own files, not its `ui/`) close to fully, the whole app, UI included, looser.
+			// (a layout's own files, not its `ui/`) and the ports close to fully, the whole app, UI
+			// included, looser.
 			thresholds: {
 				lines: 86,
 				statements: 86,
 				functions: 83,
 				branches: 84,
 				'src/core/**': { lines: 98, statements: 98, functions: 98, branches: 94 },
+				// Small: one function or branch missed is near 4 %.
+				'src/ports/**': { lines: 98, statements: 98, functions: 96, branches: 96 },
 				'src/layouts/{*,*/*}.ts': {
 					lines: 97,
 					statements: 97,

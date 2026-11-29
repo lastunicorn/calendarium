@@ -41,6 +41,10 @@ describe('BROWSER_PREFERENCES', () => {
 		localStorage.setItem('calendarium-open-sections', '[]')
 		expect(BROWSER_PREFERENCES.read()).toEqual({ sidebarWidth: 400, openSection: null })
 
+		localStorage.removeItem('calendarium-sidebar-width')
+		localStorage.setItem('calendarium-open-sections', '["Page"]')
+		expect(BROWSER_PREFERENCES.read()).toEqual({ openSection: 'Page' })
+
 		localStorage.setItem('calendarium-preferences', '{"sidebarWidth":360}')
 		expect(BROWSER_PREFERENCES.read()).toEqual({ sidebarWidth: 360 })
 	})

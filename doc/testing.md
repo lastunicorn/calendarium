@@ -4,7 +4,7 @@ The commands are listed in `CLAUDE.md` and the README. Single test file: `npx vi
 
 ## Unit tests
 
-Unit tests are plain `src/**/*.test.ts` files, DOM-free, covering `core/`, `layouts/`, `workspace/` and `preferences/`, and the pure logic of `ui/`, kept out of its hooks and components in `.ts` files next to them so it is tested without a DOM (`main/mainContent.ts`, `main/projectChoice.ts`, `preview/zoomGestures.ts`, `preview/currentPage.ts`, `preview/spreadLayout.ts`, `sidebar/projectFileNotices.ts`, `sidebar/localeOptions.ts`, `fields/filter.ts`), the hook or component only wiring it to the DOM.
+Unit tests are plain `src/**/*.test.ts` files, DOM-free, covering `core/`, `ports/` (the adapters that need no page), `layouts/`, `workspace/` and `preferences/`, and the pure logic of `ui/`, kept out of its hooks and components in `.ts` files next to them so it is tested without a DOM (`main/mainContent.ts`, `main/projectChoice.ts`, `preview/zoomGestures.ts`, `preview/currentPage.ts`, `preview/spreadLayout.ts`, `sidebar/projectFileNotices.ts`, `sidebar/localeOptions.ts`, `fields/filter.ts`), the hook or component only wiring it to the DOM.
 
 Like `src/layers.test.ts` for imports, `ui/printedColors.test.ts` reads the stylesheets as text (the `unit` project sets `css: true`, Vitest otherwise emptying them) and fails on a printed page's stylesheet using a color with a dark value (`light-dark()`).
 
@@ -26,7 +26,7 @@ A component that reaches outside the app does it through a port ([architecture.m
 
 ## Coverage
 
-`npm run test:coverage` runs them all with V8 coverage, a summary in the terminal and the report in `coverage/index.html`, and fails below the thresholds in `vite.config.ts`'s `test.coverage`: close to full for the domain folders (`core`, a layout's own files but not its `ui/`, `workspace`, `preferences`), looser for the whole app; they sit a little under the measured values, so raise them when coverage rises and never lower them to let a change pass.
+`npm run test:coverage` runs them all with V8 coverage, a summary in the terminal and the report in `coverage/index.html`, and fails below the thresholds in `vite.config.ts`'s `test.coverage`: close to full for the domain folders (`core`, a layout's own files but not its `ui/`, `workspace`, `preferences`) and `ports`, looser for the whole app; they sit a little under the measured values, so raise them when coverage rises and never lower them to let a change pass.
 
 ## End-to-end tests
 
