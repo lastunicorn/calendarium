@@ -1,6 +1,6 @@
 # 0010. Plain records and functions: no classes, no DI
 
-- Status: Accepted; the repository without an interface superseded by [0015](0015-external-resources-behind-ports.md)
+- Status: Accepted; the repository without an interface superseded by [0015](0015-external-resources-behind-ports.md), the one effect saving a change by [0016](0016-use-cases-between-the-ui-and-the-domain.md)
 - Date: 2026-10-20
 
 ## Context

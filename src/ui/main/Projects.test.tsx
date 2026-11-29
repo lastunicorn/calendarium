@@ -1,12 +1,14 @@
 import { fireEvent, render, screen, within } from '@testing-library/react'
-import { useReducer } from 'react'
+import { useState, useSyncExternalStore } from 'react'
 import { describe, expect, it, vi } from 'vitest'
 
 import { defaultLayoutOptions, LAYOUT_IDS, type LayoutId } from '../../layouts'
 import { TEST_ENV } from '../../test/environment'
+import { memoryWorkspace } from '../../test/ports'
+import { storeSavingAtOnce } from '../../test/workspaceStore'
 import { projectOf, type ProjectId } from '../../workspace/Project'
+import { deleteProject } from '../../workspace/useCases/deleteProject'
 import type { Workspace } from '../../workspace/Workspace'
-import { workspaceReducer } from '../../workspace/workspaceReducer'
 import { Projects } from './Projects'
 
 const HOME = '00000000-0000-4000-8000-000000000001' as ProjectId
@@ -17,6 +19,10 @@ function noop() {}
 
 function noId(): ProjectId {
 	return DESK
+}
+
+function noNext(): ProjectId | null {
+	return null
 }
 
 /** A project of `layout` named `name`, with its defaults. */
@@ -34,12 +40,16 @@ function workspace(withDesk = false): Workspace {
 	return { projects, open: HOME }
 }
 
-/** Documents over `initial`, which its Delete changes as the app's workspace changes. */
+/**
+ * Documents over `initial`, which its Delete changes as the app's does, through the use case, which
+ * gives the project to choose next.
+ */
 function Deleting({ initial }: { initial: Workspace }) {
-	const [current, dispatch] = useReducer(workspaceReducer, initial)
+	const [store] = useState(() => storeSavingAtOnce(memoryWorkspace(), initial))
+	const { workspace: current } = useSyncExternalStore(store.subscribe, store.current)
 
 	function handleDelete(id: ProjectId) {
-		dispatch({ type: 'deleteProject', id })
+		return deleteProject({ store }, id)
 	}
 
 	return <Projects workspace={current} onCreate={noId} onOpen={noop} onDelete={handleDelete} />
@@ -64,7 +74,7 @@ function detail(term: string): string {
 
 describe('Projects', () => {
 	it('starts on the open project, its row focused and its details shown', () => {
-		render(<Projects onDelete={noop} workspace={workspace()} onCreate={noId} onOpen={noop} />)
+		render(<Projects onDelete={noNext} workspace={workspace()} onCreate={noId} onOpen={noop} />)
 		expect(screen.getByRole('main', { name: 'Documents' })).not.toBeNull()
 		const home = screen.getByRole<HTMLInputElement>('radio', { name: 'Home — Yearly' })
 		expect(home.checked).toBe(true)
@@ -74,7 +84,9 @@ describe('Projects', () => {
 
 	it('shows the chosen project’s details, and opens it on Open or Enter', () => {
 		const onOpen = vi.fn()
-		render(<Projects onDelete={noop} workspace={workspace()} onCreate={noId} onOpen={onOpen} />)
+		render(
+			<Projects onDelete={noNext} workspace={workspace()} onCreate={noId} onOpen={onOpen} />,
+		)
 		const work = screen.getByRole('radio', { name: 'Work — Weekly' })
 		fireEvent.click(work)
 		expect(detail('Name')).toBe('Work')
@@ -91,7 +103,12 @@ describe('Projects', () => {
 	it('adds a project from New document and chooses it, the focus back on New document', () => {
 		const onCreate = vi.fn(noId)
 		const { rerender } = render(
-			<Projects onDelete={noop} workspace={workspace()} onCreate={onCreate} onOpen={noop} />,
+			<Projects
+				onDelete={noNext}
+				workspace={workspace()}
+				onCreate={onCreate}
+				onOpen={noop}
+			/>,
 		)
 		const button = screen.getByRole('button', { name: 'New document…' })
 		// A click focuses the button it lands on.
@@ -108,7 +125,7 @@ describe('Projects', () => {
 
 		rerender(
 			<Projects
-				onDelete={noop}
+				onDelete={noNext}
 				workspace={workspace(true)}
 				onCreate={onCreate}
 				onOpen={noop}
@@ -124,7 +141,7 @@ describe('Projects', () => {
 		const onClose = vi.fn()
 		render(
 			<Projects
-				onDelete={noop}
+				onDelete={noNext}
 				workspace={workspace()}
 				onCreate={noId}
 				onOpen={noop}
@@ -208,7 +225,9 @@ describe('Projects', () => {
 
 	it('has nothing to close to without `onClose`', () => {
 		const onOpen = vi.fn()
-		render(<Projects onDelete={noop} workspace={workspace()} onCreate={noId} onOpen={onOpen} />)
+		render(
+			<Projects onDelete={noNext} workspace={workspace()} onCreate={noId} onOpen={onOpen} />,
+		)
 		expect(screen.queryByRole('button', { name: 'Close' })).toBeNull()
 		fireEvent.keyDown(screen.getByRole('radio', { name: 'Home — Yearly' }), { key: 'Escape' })
 		expect(onOpen).not.toHaveBeenCalled()
@@ -217,7 +236,7 @@ describe('Projects', () => {
 	it('focuses New document without a project', () => {
 		render(
 			<Projects
-				onDelete={noop}
+				onDelete={noNext}
 				workspace={{ projects: {}, open: null }}
 				onCreate={noId}
 				onOpen={noop}
@@ -232,7 +251,7 @@ describe('Projects', () => {
 		const manage = screen.getByRole('button', { name: 'Manage documents' })
 		manage.focus()
 		const first = render(
-			<Projects onDelete={noop} workspace={workspace()} onCreate={noId} onOpen={noop} />,
+			<Projects onDelete={noNext} workspace={workspace()} onCreate={noId} onOpen={noop} />,
 		)
 		expect(document.activeElement).not.toBe(manage)
 		first.unmount()
@@ -244,7 +263,7 @@ describe('Projects', () => {
 		}
 		const second = render(
 			<Projects
-				onDelete={noop}
+				onDelete={noNext}
 				workspace={workspace()}
 				onCreate={noId}
 				onOpen={noop}

@@ -19,21 +19,21 @@ A `Project` (`Project.ts`) is one calendar being made:
 
 The `Workspace` (`Workspace.ts`; `defaultWorkspace` is empty) holds every project kept in this browser, by id, and the `open` one, `null` when there is none: `openProject(workspace)` gives it, and `projectList` orders the projects as Documents lists them (by trimmed name, the unnamed ones last, then by id).
 
-`Workspace` is the aggregate root: it changes only through the commands of the pure `workspaceReducer`, each changed project passing through its layout's `normalize`, so what a command means is decided there, not in the UI:
+`Workspace` is the aggregate root: it changes only through the commands of the pure `workspaceReducer`, which its store applies ([Storage](#storage)), each changed project passing through its layout's `normalize`, so what a command means is decided there, not in the UI:
 
 - `createProject`, which opens the new project unless told not to (`open: false`) while another one is open, so a workspace with projects always has one open;
 - `openProject`;
 - `renameProject`;
 - `updateOptions` by a `Patch`, a deep partial that reaches a nested object's field alone, `applyPatch` in `core/data.ts`, ignored for another layout than the open project's;
 - `resetOptions`, which keeps the id and name;
-- `deleteProject`, which opens the deleted open project's neighbor in `projectList` (`neighborOf`, in `Workspace.ts`);
+- `deleteProject`, which opens the deleted open project's neighbor in `projectList` (`neighborOf`, in `Workspace.ts`), the one its use case gives as the project to choose next;
 - and `importProject`, which adds a project or replaces the one with its id.
 
-Ids, and the `Environment` `createProject` and `resetOptions` take the defaults in, come in the commands, made by `ui/useWorkspace` from the ports, so the reducer stays pure.
+Ids, and the `Environment` `createProject` and `resetOptions` take the defaults in, come in the commands, made by their use cases from the ports (`workspace/useCases/`: `createProject`, `resetOptions`, and `importProject`, which gives a project without an id a new one), so the reducer stays pure ([architecture.md](architecture.md#use-cases)).
 
 ## Storage
 
-`useWorkspace` holds the workspace and saves it after each change through `storage.ts`, its repository: `loadWorkspace(access, env, ids)`, and `saveWorkspace(access, previous, next)`, which writes only what changed. The repository decides what the records say, which to write and which to back up; it keeps them through the `WorkspaceAccess` port ([architecture.md](architecture.md#srcports)), which decides where: a project apart from the others, its backup, the workspace record and the settings of 3 to 5, read only. A write the port refuses stops the save, and its reason, `quota` or `unavailable`, is told to the user; a refused backup leaves the later version's record unwritten.
+The workspace store (`workspace/useCases/shared/workspaceStore.ts`) holds the workspace, loaded once by the composition root (`appUseCases`), and saves it through `storage.ts`, its repository: `loadWorkspace(access, env, ids)`, and `saveWorkspace(access, previous, next)`, which writes only what changed. A command that changes nothing saves nothing; the others are saved once the event's commands are applied (the store's `schedule`, a microtask in the app), in one save of what changed since the last one written, the workspace loaded counting as saved. The repository decides what the records say, which to write and which to back up; it keeps them through the `WorkspaceAccess` port ([architecture.md](architecture.md#srcports)), which decides where: a project apart from the others, its backup, the workspace record and the settings of 3 to 5, read only. A write the port refuses stops the save, and its reason, `quota` or `unavailable`, is kept in the store's state (`saveFailure`) and told to the user until a save is written, which writes the refused changes too; a refused backup leaves the later version's record unwritten.
 
 The port's browser adapter keeps one `localStorage` key per project, so two tabs editing different projects don't overwrite each other (see [ADR 0002](adr/0002-one-storage-key-per-project.md)):
 
@@ -47,7 +47,7 @@ The prefixes matter, the GitHub Pages origin being shared with the user's other 
 
 ### The 5.x migration
 
-The 5.x data (`calendarium-config`) is migrated on the first load without a workspace record, the one load that writes (the projects first and the record last, so the ids stay put and StrictMode's second load just loads them): an unnamed project of each layout whose options differ from its defaults, the year aside, and always of the layout that was shown, which opens; `calendarium-config` is left as it is, for a rollback to 5.x.
+The 5.x data (`calendarium-config`) is migrated on the first load without a workspace record, the one load that writes (the projects first and the record last, so the ids stay put and a later load, a reload's or the error boundary's, just loads them): an unnamed project of each layout whose options differ from its defaults, the year aside, and always of the layout that was shown, which opens; `calendarium-config` is left as it is, for a rollback to 5.x.
 
 ## The serialized project
 

@@ -2,11 +2,13 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import App from './App'
+import { appUseCases } from './appUseCases'
 import { defaultLayoutOptions, LAYOUT_IDS } from './layouts'
 import { TEST_ENV } from './test/environment'
 import { testPorts, type TestPorts } from './test/ports'
 import { LAYOUT_VIEWS } from './ui/layouts/registry'
 import { PortsContext } from './ui/ports'
+import { UseCasesContext } from './ui/useCases'
 import { LEGACY_FILE_FORMAT } from './workspace/legacy'
 import type { Project } from './workspace/Project'
 import { serializeProject } from './workspace/projectDocument'
@@ -159,11 +161,16 @@ function workspaceWritten(): boolean {
 	return ports.workspace.kept.size > 0 || ports.workspace.record !== null
 }
 
-/** Renders the app on the test's ports. */
+/**
+ * Renders the app on the test's ports, its use cases bound to them on each render, as on each load,
+ * so a render after an unmount loads what was saved, as a reload does.
+ */
 function renderApp() {
 	return render(
 		<PortsContext value={ports}>
-			<App />
+			<UseCasesContext value={appUseCases(ports)}>
+				<App />
+			</UseCasesContext>
 		</PortsContext>,
 	)
 }
@@ -607,16 +614,19 @@ describe('App preferences', () => {
 		).toBe(width)
 	})
 
-	it('keeps the preferences apart from the workspace', () => {
+	it('keeps the preferences apart from the workspace', async () => {
 		renderEmpty()
 		createProject('', 'yearly')
+		await waitFor(() => expect(ports.workspace.record).not.toBeNull())
 		const writes = [
 			vi.spyOn(ports.workspace, 'writeProject'),
 			vi.spyOn(ports.workspace, 'writeWorkspaceRecord'),
 		]
 		openSection('Page')
 		expect(ports.preferences.stored).toMatchObject({ openSection: 'page' })
-		// Opening a section changes no project, so nothing of the workspace is written.
+		// Opening a section changes no project, so nothing of the workspace is written, even once
+		// the store's saves, run in a microtask, have run.
+		await Promise.resolve()
 		for (const write of writes) expect(write).not.toHaveBeenCalled()
 	})
 })
@@ -626,7 +636,7 @@ describe('App workspace', () => {
 		const { unmount } = renderEmpty()
 		createProject('Home', 'yearly')
 		createProject('Desk', 'monthly')
-		// Saved by an effect once the project is in the workspace.
+		// Saved by the store in a microtask, once the event's commands are applied.
 		await waitFor(() => expect(ports.workspace.record).not.toBeNull())
 
 		unmount()

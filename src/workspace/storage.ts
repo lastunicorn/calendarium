@@ -92,9 +92,9 @@ function hasDefaultsBesidesYear(
  * from its defaults in `env`, the year aside, and always of the layout that was shown, which opens,
  * each given an id from `ids`; `null` when there is no such data. Written at once, the projects
  * first and the workspace record, the marker that the migration ran, last, and only once every
- * project is, so the ids stay the same from one load to the next and a second load (as React's
- * StrictMode does in development) loads them instead of migrating again. The data of 3 to 5 is
- * left as it is.
+ * project is, so the ids stay the same from one load to the next and a later load (a reload,
+ * another tab's, the error boundary's) loads them instead of migrating again. The data of 3 to 5
+ * is left as it is.
  */
 function migrateLegacy(access: WorkspaceAccess, env: Environment, ids: IdAccess): Workspace | null {
 	const data = asObject(parsedJson(access.legacySettings()))

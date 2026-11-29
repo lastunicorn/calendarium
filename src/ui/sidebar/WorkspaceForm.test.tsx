@@ -2,6 +2,7 @@ import { fireEvent, render, screen, within } from '@testing-library/react'
 import { useState, type ComponentProps } from 'react'
 import { describe, expect, it, vi } from 'vitest'
 
+import { appUseCases } from '../../appUseCases'
 import { margins } from '../../core/paper'
 import { defaultLayoutOptions, LAYOUT_IDS, type LayoutId } from '../../layouts'
 import {
@@ -14,6 +15,7 @@ import { testPorts } from '../../test/ports'
 import type { Project } from '../../workspace/Project'
 import { defaultWorkspace, type Workspace } from '../../workspace/Workspace'
 import { PortsContext } from '../ports'
+import { UseCasesContext } from '../useCases'
 import { WorkspaceForm } from './WorkspaceForm'
 
 function noop() {}
@@ -44,11 +46,12 @@ type FormProps = Omit<ComponentProps<typeof WorkspaceForm>, 'openSection' | 'onT
 
 /**
  * The form with its open section held as the app holds it, in the viewer's preferences, on test
- * ports, so its sections' defaults are in the test environment.
+ * ports and the use cases bound to them, so its sections' defaults are in the test environment.
  */
 function Form(props: FormProps) {
 	const [preferences, setPreferences] = useState(defaultPreferences)
 	const [ports] = useState(testPorts)
+	const [useCases] = useState(() => appUseCases(ports))
 
 	function handleToggleSection(id: SectionId) {
 		setPreferences((current) => withSectionToggled(current, id))
@@ -56,11 +59,13 @@ function Form(props: FormProps) {
 
 	return (
 		<PortsContext value={ports}>
-			<WorkspaceForm
-				{...props}
-				openSection={preferences.openSection}
-				onToggleSection={handleToggleSection}
-			/>
+			<UseCasesContext value={useCases}>
+				<WorkspaceForm
+					{...props}
+					openSection={preferences.openSection}
+					onToggleSection={handleToggleSection}
+				/>
+			</UseCasesContext>
 		</PortsContext>
 	)
 }

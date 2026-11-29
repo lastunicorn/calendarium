@@ -1,6 +1,6 @@
 # 0015. External resources behind ports, named after the need
 
-- Status: Accepted
+- Status: Accepted; the UI taking the ports from a context, and passing them to the domain, superseded by [0016](0016-use-cases-between-the-ui-and-the-domain.md)
 - Date: 2026-11-24
 
 ## Context

@@ -19,6 +19,7 @@ Each record says why one lasting decision was made, so it isn't undone by someon
 | [0013](0013-the-stored-data-says-document.md)               | The stored data says document                            | Accepted |
 | [0014](0014-documents-are-managed-in-the-main-area.md)      | Documents are managed in the main area                   | Accepted |
 | [0015](0015-external-resources-behind-ports.md)             | External resources behind ports, named after the need    | Accepted |
+| [0016](0016-use-cases-between-the-ui-and-the-domain.md)     | Use cases between the UI and the domain                  | Accepted |
 
 ## Writing one
 

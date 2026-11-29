@@ -1,15 +1,15 @@
 import { useMemo, type Ref } from 'react'
 
 import type { Patch } from '../../core/data'
-import { defaultLayoutOptions, type LayoutId, type LayoutOptions } from '../../layouts'
+import type { LayoutId, LayoutOptions } from '../../layouts'
 import type { SaveFailure } from '../../ports/WorkspaceAccess'
 import type { SectionId } from '../../preferences/Preferences'
 import type { Project, ProjectId } from '../../workspace/Project'
+import type { UpdateLayoutOptions } from '../../workspace/useCases'
 import { openProject, type Workspace } from '../../workspace/Workspace'
 import { layoutView } from '../layouts/registry'
 import type { MainContent } from '../main/mainContent'
-import { usePorts } from '../ports'
-import type { UpdateLayoutOptions } from '../useWorkspace'
+import { useUseCases } from '../useCases'
 import { OpenSectionsContext, type OpenSections } from './openSections'
 import { ProjectSection } from './ProjectSection'
 import styles from './WorkspaceForm.module.css'
@@ -48,12 +48,9 @@ interface LayoutFormProps<K extends LayoutId> {
  */
 function LayoutForm<K extends LayoutId>({ layout, options, onUpdate }: LayoutFormProps<K>) {
 	const Form = layoutView(layout).Form
-	const { environment } = usePorts()
+	const { layoutDefaults } = useUseCases().workspace
 	// Fresh defaults hold today's year; computed once per layout, so they don't change while shown.
-	const defaults = useMemo(
-		() => defaultLayoutOptions(layout, environment.current()),
-		[layout, environment],
-	)
+	const defaults = useMemo(() => layoutDefaults(layout), [layout, layoutDefaults])
 
 	function handleUpdate(patch: Patch<LayoutOptions[K]>) {
 		onUpdate(layout, patch)

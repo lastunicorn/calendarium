@@ -15,8 +15,11 @@ interface MainProps {
 	onAddProject: (name: string, layout: LayoutId) => ProjectId
 	/** Makes a project current from Documents, and shows its preview. */
 	onOpenProject: (id: ProjectId) => void
-	/** Deletes a project from Documents, once confirmed; if it is the open one, its neighbor opens. */
-	onDeleteProject: (id: ProjectId) => void
+	/**
+	 * Deletes a project from Documents, once confirmed, its neighbor opening if it is the open one,
+	 * and gives the project to choose next (`null` once none is left).
+	 */
+	onDeleteProject: (id: ProjectId) => ProjectId | null
 	/** Goes back from Documents to the preview. */
 	onCloseProjects: () => void
 	/** Whether the sidebar's New document dialog shows. */

@@ -2,7 +2,7 @@ import { useCallback, useEffect, useId, useRef, useState, type FormEvent } from 
 
 import type { LayoutId } from '../../layouts'
 import type { Project, ProjectId } from '../../workspace/Project'
-import { neighborOf, openProject, projectList, type Workspace } from '../../workspace/Workspace'
+import { openProject, projectList, type Workspace } from '../../workspace/Workspace'
 import { firstField, takeFocus } from '../components/focus'
 import { CloseIcon } from '../components/icons'
 import { projectLabel } from '../projectLabel'
@@ -20,8 +20,11 @@ interface ProjectsProps {
 	onCreate: (name: string, layout: LayoutId) => ProjectId
 	/** Makes a project current, and shows its preview. */
 	onOpen: (id: ProjectId) => void
-	/** Deletes a project, once confirmed; if it is the open one, its neighbor opens. */
-	onDelete: (id: ProjectId) => void
+	/**
+	 * Deletes a project, once confirmed, its neighbor opening if it is the open one, and gives the
+	 * project to choose next, the one taking its place in the list (`null` once none is left).
+	 */
+	onDelete: (id: ProjectId) => ProjectId | null
 	/** Goes back to the preview; absent when there is no open project to go back to. */
 	onClose?: () => void
 	/** Where the focus goes once Documents is gone, when nothing had it before. */
@@ -32,8 +35,8 @@ interface ProjectsProps {
  * Documents, in the main area: the projects kept in this browser in a list, the chosen one's
  * details beside it, and the New document dialog, whose project is added to the list and chosen,
  * Documents staying shown. Open, Enter in the list or a double click makes the chosen project
- * current; Delete, once confirmed, deletes it and chooses the one taking its place in the list
- * (`neighborOf`), its row focused, or New document once none is left; Close, or Escape, goes back
+ * current; Delete, once confirmed, deletes it and chooses the one `onDelete` gives, the one taking
+ * its place in the list, its row focused, or New document once none is left; Close, or Escape, goes back
  * to the preview. The focus starts on the chosen row (the open project's), or New document without
  * a project, and goes back once Documents is gone. Never printed.
  */
@@ -96,10 +99,8 @@ export function Projects({
 
 	function handleDeleteConfirm() {
 		if (deleting === null) return
-		const next = neighborOf(workspace, deleting.id)
 		setDeleting(null)
-		onDelete(deleting.id)
-		setChosen(next)
+		setChosen(onDelete(deleting.id))
 	}
 
 	function handleDeleteCancel() {

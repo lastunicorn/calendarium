@@ -15,7 +15,19 @@ The words used for each concept are in the [glossary](glossary.md); why the main
 
 ## Layers
 
-Six folders, from the bottom up: `core` ← `ports` ← `layouts` ← `workspace` ← `preferences` ← `ui`, each one bounded context but `ports`, which holds what the app needs from outside it ([below](#srcports)). Each imports only the folders below it, and only `ui/` uses React (a layout's UI, in `layouts/<layout-id>/ui/`, is `ui/`). Above `ports/`, a port is imported for its types only, except by `ui/` and the files above the layers (`main.tsx`), so only they pick its adapter.
+Six folders, from the bottom up: `core` ← `ports` ← `layouts` ← `workspace` ← `preferences` ← `ui`, each one bounded context but `ports`, which holds what the app needs from outside it ([below](#srcports)). Each imports only the folders below it, and only `ui/` uses React (a layout's UI, in `layouts/<layout-id>/ui/`, is `ui/`). Above `ports/`, a port is imported for its types only, except by `ui/` and the files above the layers (`main.tsx`, `appUseCases.ts`), so only they pick its adapter.
+
+The app follows a [general architecture](architecture-general/my-desired-architecture.md) (ports and adapters, one module per use case, a pure domain), adjusted where it doesn't pay here: [ADR 0016](adr/0016-use-cases-between-the-ui-and-the-domain.md) records each adjustment and why.
+
+## Use cases
+
+What the app does is in use cases, between the UI and the domain, in the context they act on (`workspace/useCases/`), one module each, named after the action, what several share in `useCases/shared/`. See [ADR 0016](adr/0016-use-cases-between-the-ui-and-the-domain.md).
+
+- A use case is a plain function taking what it needs, the store and the ports (`{ store } & Pick<Ports, …>`, `Ports` imported for its type), then its input: it does what needs a port or a decision outside the domain's rules (a new id, the environment now, the project chosen next), applies the command and gives its outcome (`createProject` the new id, `deleteProject` the project to choose next). A query (`layoutDefaults`) gives data and changes nothing.
+- The workspace is held outside React by its store (`useCases/shared/workspaceStore.ts`: `current`, `subscribe`, `apply`), which applies `workspaceReducer`'s commands, the only way it changes, and saves what changed once an event's commands are applied ([persistence.md](persistence.md#storage)); `ui/useWorkspace` reads it through `useSyncExternalStore`. The commands that need nothing more (`openProject`, `renameProject`, `updateOptions`) are applied to the store as they are, with no module of their own.
+- Each context's use cases have one entry point, which binds them to the store and the ports: `bindWorkspaceUseCases(store, ports)` (`workspace/useCases/index.ts`), whose return type is `WorkspaceUseCases`.
+- The composition root binds them once: `appUseCases(ports)` (`src/appUseCases.ts`, beside `main.tsx`) loads the workspace (`loadWorkspace`), makes its store with `queueMicrotask` as its `schedule`, and binds; `main.tsx` calls it once, outside rendering, so the workspace is loaded (and the data of 3 to 5 migrated) once, and gives it to `UseCasesContext` (`ui/useCases.ts`, typed `AppUseCases`, with no default), which components read with `useUseCases()`. New ids are made, and the clock read for a command, only in the use cases, which event handlers run, never in a render or a state updater.
+- Until each action is a use case, the UI still reaches the ports for the rest, through `PortsContext` ([below](#srcports)): opening a project file, saving one, printing, the error boundary's rescue and the preferences.
 
 ## Layouts as plugins
 
@@ -51,7 +63,7 @@ The generic subdomains: calendar, languages and paper, knowing nothing of layout
 
 ### Environment
 
-What the app reads from where it runs, today's year and the browser's language, is an `Environment` (`environment.ts`), a value the composition root takes from the environment port (`EnvironmentAccess`, [below](#srcports)) and passes down: `commonDefaults(env)`, each spec's `defaults(env)`, `defaultLayoutOptions`, `hasDefaultOptions`, `parseOptions`, the parsing of a serialized project or a project file, and `loadWorkspace` require it, so nothing in the domain reads the clock, and tests pass a fixed one (`TEST_ENV`, `src/test/environment.ts`); `src/layers.test.ts` fails on a `new Date(` or `navigator` read anywhere but the port, outside tests ([the layers test](#the-layers-test)).
+What the app reads from where it runs, today's year and the browser's language, is an `Environment` (`environment.ts`), a value the use cases take from the environment port (`EnvironmentAccess`, [below](#srcports)), as the file opener and the error boundary still do, and pass down: `commonDefaults(env)`, each spec's `defaults(env)`, `defaultLayoutOptions`, `hasDefaultOptions`, `parseOptions`, the parsing of a serialized project or a project file, and `loadWorkspace` require it, so nothing in the domain reads the clock, and tests pass a fixed one (`TEST_ENV`, `src/test/environment.ts`); `src/layers.test.ts` fails on a `new Date(` or `navigator` read anywhere but the port, outside tests ([the layers test](#the-layers-test)).
 
 ### Languages
 
@@ -73,7 +85,7 @@ What the app reads from where it runs, today's year and the browser's language, 
 What the app needs from outside it: each external resource it reaches, behind a port named and shaped after the need, not after what fulfills it, so that two needs one resource meets are two ports. See [ADR 0015](adr/0015-external-resources-behind-ports.md).
 
 - A port is an interface of functions in `ports/<Name>Access.ts`, beside its browser adapter, a `BROWSER_*` constant; a helper two adapters share has no `Access` suffix, as `browserStorage.ts`, the one file touching `localStorage`, which the storage ports' adapters share (`storedText`, `storeText`, `removeKey`, `keysStartingWith`, a refused write named `quota` or `unavailable`). `ports/index.ts` collects the ports in `Ports`, and the browser's adapters in `BROWSER_PORTS`.
-- The UI takes the ports from `PortsContext` (`ui/ports.ts`, read by `usePorts()`), which `main.tsx`, the composition root, gives `BROWSER_PORTS`; the domain gets what it needs from them as arguments. Above `ports/`, outside `ui/`, a port is imported for its types only ([the layers test](#the-layers-test)).
+- `main.tsx`, the composition root, binds the use cases to `BROWSER_PORTS` (`appUseCases`, [above](#use-cases)); the use cases get what they need from the ports, and give the domain what it needs as arguments. What isn't a use case yet takes the ports from `PortsContext` (`ui/ports.ts`, read by `usePorts()`), which `main.tsx` gives `BROWSER_PORTS` too. Above `ports/`, outside `ui/`, a port is imported for its types only ([the layers test](#the-layers-test)).
 - An adapter owns where things are kept (keys, the browser's names for its errors), the domain what they say (formats, versions, validation, which records to write). A port doesn't throw: its adapter names a failure, or drops it where the app needn't know.
 - Tests give the app `testPorts()` (`src/test/ports.ts`), whose ports record what they are asked and reach nothing outside the test; each browser adapter is tested beside it.
 

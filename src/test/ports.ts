@@ -144,7 +144,10 @@ export interface TestPorts extends Ports {
 	printer: CountingPrinter
 }
 
-/** Fresh test ports, for a test to give the app (`PortsContext`) and read back. */
+/**
+ * Fresh test ports, for a test to give the app (`PortsContext`, and the use cases bound to them,
+ * `appUseCases`, to `UseCasesContext`) and read back.
+ */
 export function testPorts(): TestPorts {
 	return {
 		workspace: memoryWorkspace(),
