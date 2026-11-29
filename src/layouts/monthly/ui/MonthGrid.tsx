@@ -1,7 +1,5 @@
 import { Fragment } from 'react'
 
-import { weekNumber } from '../../../core/calendar'
-import { isFilledColumnHeading, isHighlightedColumn, isHighlightedDay } from '../../../core/weekend'
 import type { DayNumberHorizontalAlignment, DayNumberVerticalAlignment } from '../options'
 import type { MonthGridPlan } from '../pages'
 import styles from './MonthGrid.module.css'
@@ -25,7 +23,8 @@ const VERTICAL_ALIGN_CLASSES: Record<DayNumberVerticalAlignment, string> = {
 export function MonthGrid({
 	weeks,
 	weekdays,
-	highlightWeekends,
+	weekendColumns,
+	filledHeadings,
 	showWeekNumbers,
 	showAdjacentMonthDays,
 	showGridLines,
@@ -35,8 +34,6 @@ export function MonthGrid({
 	const dayAlignClasses = `${HORIZONTAL_ALIGN_CLASSES[dayNumber.horizontalAlignment]} ${VERTICAL_ALIGN_CLASSES[dayNumber.verticalAlignment]}`
 	const weekdayStyle = { fontSize: `${weekdayFontSize}pt` }
 	const numberStyle = { fontSize: `${dayNumber.fontSize}pt` }
-	const weekendColumns = weeks[0].map((day) => isHighlightedColumn(day, highlightWeekends))
-	const filledHeadings = weeks[0].map((day) => isFilledColumnHeading(day, highlightWeekends))
 
 	return (
 		<div
@@ -64,15 +61,15 @@ export function MonthGrid({
 				</div>
 			))}
 			{weeks.map((week) => (
-				<Fragment key={week[0].key}>
-					{showWeekNumbers && <div className={styles.weekNumber}>{weekNumber(week)}</div>}
-					{week.map((day) => (
+				<Fragment key={week.days[0].key}>
+					{showWeekNumbers && <div className={styles.weekNumber}>{week.number}</div>}
+					{week.days.map((day) => (
 						<div
 							key={day.key}
 							className={[
 								styles.day,
 								dayAlignClasses,
-								isHighlightedDay(day, highlightWeekends) ? styles.weekend : '',
+								day.highlighted ? styles.weekend : '',
 								day.inMonth ? '' : styles.adjacent,
 							].join(' ')}
 						>

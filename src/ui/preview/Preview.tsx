@@ -1,7 +1,7 @@
 import { useLayoutEffect, useRef, type CSSProperties } from 'react'
 
 import { pageSizeCss, PX_PER_MM, sheetDimensions } from '../../core/paper'
-import { layoutSpec, type LayoutId, type LayoutOptions } from '../../layouts'
+import { showsSpreads, type LayoutId, type LayoutOptions } from '../../layouts'
 import { zoomScale, type PreviewZoom } from '../../preferences/zoom'
 import type { Project } from '../../workspace/Project'
 import { PageOverflowContext } from '../layouts/pageOverflow'
@@ -48,11 +48,6 @@ interface ZoomAnchor {
 function areaMiddle(area: HTMLElement): ScreenPoint {
 	const rect = area.getBoundingClientRect()
 	return { x: rect.left + area.clientWidth / 2, y: rect.top + area.clientHeight / 2 }
-}
-
-/** Whether `layout` reads its pages as facing pairs with `options`, shown as spreads outside a booklet. */
-function showsSpreads<K extends LayoutId>(layout: K, options: LayoutOptions[K]): boolean {
-	return !options.page.booklet && (layoutSpec(layout).facingPages?.(options) ?? false)
 }
 
 /** What the overflow status says for `count` pages that don't fit, nothing when they all do. */

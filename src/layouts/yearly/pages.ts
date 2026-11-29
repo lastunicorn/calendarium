@@ -1,7 +1,7 @@
 import { eventsOfYear } from '../../core/events'
-import { dayMonthName, weekdayNames, yearName } from '../../core/locale'
+import { dayMonthName, yearName } from '../../core/locale'
 import type { CalendarModel } from '../common'
-import { monthEventDays, type MiniMonthPlan } from '../monthGrid'
+import { miniMonthGridPlanner, monthEventDays, type MiniMonthPlan } from '../monthGrid'
 import { YEAR_PAGE_MESSAGES } from './messages'
 import type { YearlyOptions } from './options'
 
@@ -45,7 +45,7 @@ export interface YearPage {
 export function planYearPage(options: YearlyOptions, model: CalendarModel): YearPage {
 	const { year, locale } = options.calendar
 	const { header, content } = options
-	const weekdays = weekdayNames(locale, model.weekStart, content.weekdayFormat)
+	const planGrid = miniMonthGridPlanner(content, locale, model)
 	const heading = header.title.trim() || yearName(locale, year)
 	const events = eventsOfYear(model.events, year)
 	return {
@@ -53,11 +53,8 @@ export function planYearPage(options: YearlyOptions, model: CalendarModel): Year
 		subheading: header.subtitle,
 		headingFontSize: header.fontSize,
 		months: model.months.map((month) => ({
-			month,
+			...planGrid(month),
 			name: model.monthNames[month.month],
-			weekdays,
-			highlightWeekends: content.highlightWeekends,
-			showWeekNumbers: content.showWeekNumbers,
 			eventDays: monthEventDays(model.events, month),
 		})),
 		eventList:

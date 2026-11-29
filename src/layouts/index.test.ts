@@ -1,7 +1,14 @@
 import { describe, expect, it } from 'vitest'
 
 import { TEST_ENV } from '../test/environment'
-import { hasDefaultOptions, LAYOUT_IDS, layoutSpec, migrateLayoutOptions } from './index'
+import {
+	defaultLayoutOptions,
+	hasDefaultOptions,
+	LAYOUT_IDS,
+	layoutSpec,
+	migrateLayoutOptions,
+	showsSpreads,
+} from './index'
 import { parseOptions } from './LayoutSpec'
 
 // What every layout's spec must do, whatever its options: a new layout is checked here as soon as
@@ -89,6 +96,32 @@ describe.each(LAYOUT_IDS)('the %s spec', (layout) => {
 describe('LAYOUT_IDS', () => {
 	it('names each layout once', () => {
 		expect(new Set(LAYOUT_IDS).size).toBe(LAYOUT_IDS.length)
+	})
+})
+
+describe('showsSpreads', () => {
+	/** The layouts printing a sheet per page, and those that can print two facing pages each. */
+	const SINGLE_PAGES = ['yearly', 'monthly'] as const
+	const TWO_PAGES = ['weekly', 'daily'] as const
+
+	it('is checked for every layout', () => {
+		expect([...SINGLE_PAGES, ...TWO_PAGES].toSorted()).toEqual(LAYOUT_IDS.toSorted())
+	})
+
+	it.each(SINGLE_PAGES)('shows the pages of %s as sheets', (layout) => {
+		const options = defaultLayoutOptions(layout, TEST_ENV)
+		expect(showsSpreads(layout, options)).toBe(false)
+		options.page.booklet = true
+		expect(showsSpreads(layout, options)).toBe(false)
+	})
+
+	it.each(TWO_PAGES)('shows %s as spreads with two pages each, never in a booklet', (layout) => {
+		const options = defaultLayoutOptions(layout, TEST_ENV)
+		expect(showsSpreads(layout, options)).toBe(false)
+		options.content.twoPages = true
+		expect(showsSpreads(layout, options)).toBe(true)
+		options.page.booklet = true
+		expect(showsSpreads(layout, options)).toBe(false)
 	})
 })
 

@@ -1,7 +1,5 @@
 import { Fragment } from 'react'
 
-import { weekNumber } from '../../core/calendar'
-import { isHighlightedColumn, isHighlightedDay } from '../../core/weekend'
 import type { MiniMonthPlan } from '../../layouts/monthGrid'
 import styles from './MiniMonth.module.css'
 import { miniMonthSizeClass } from './miniMonthSize'
@@ -11,18 +9,16 @@ import { miniMonthSizeClass } from './miniMonthSize'
  * whose box its layout sizes by `miniMonthSizeClass`; without one, a full-size grid.
  */
 export function MiniMonth({
-	month,
 	name,
 	weekdays,
-	highlightWeekends,
+	weekendColumns,
+	weeks,
 	showWeekNumbers,
 	markedDay,
 	markedWeek,
 	eventDays = [],
 	size,
 }: MiniMonthPlan) {
-	const weekendColumns = month.weeks[0].map((day) => isHighlightedColumn(day, highlightWeekends))
-
 	return (
 		<div
 			className={`${styles.month} ${size === undefined ? '' : styles.sized} ${miniMonthSizeClass(size)}`}
@@ -39,27 +35,25 @@ export function MiniMonth({
 						{weekday}
 					</div>
 				))}
-				{month.weeks.map((week) => {
-					const marked = week.some((day) => day.key === markedWeek)
+				{weeks.map((week) => {
+					const marked = week.days.some((day) => day.key === markedWeek)
 					// Trailing rows made only of next-month days stay blank, without the rule.
-					const empty = !week.some((day) => day.inMonth)
+					const empty = week.number === null
 					return (
-						<Fragment key={week[0].key}>
+						<Fragment key={week.days[0].key}>
 							{showWeekNumbers && (
 								<div
 									className={`${styles.weekNumber} ${empty ? styles.emptyWeek : ''}`}
 								>
-									{empty ? '' : weekNumber(week)}
+									{week.number}
 								</div>
 							)}
-							{week.map((day) => (
+							{week.days.map((day) => (
 								<div
 									key={day.key}
 									className={[
 										styles.day,
-										isHighlightedDay(day, highlightWeekends)
-											? styles.weekend
-											: '',
+										day.highlighted ? styles.weekend : '',
 										day.inMonth && day.day === markedDay ? styles.marked : '',
 										marked ? styles.markedWeek : '',
 									].join(' ')}

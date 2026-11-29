@@ -1,10 +1,11 @@
 import { describe, expect, it } from 'vitest'
 
+import { WEEKEND_HIGHLIGHTS, type WeekendHighlight } from '../../core/weekend'
 import { TEST_ENV } from '../../test/environment'
 import { calendarModel } from '../common'
 import { defaultLayoutOptions } from '../index'
 import type { MonthlyContent, MonthlyHeader, MonthlyMiniMonth, MonthlyOptions } from './options'
-import { planMonthPages } from './pages'
+import { planMonthPages, type MonthPage } from './pages'
 
 /** The plan of the default month layout for `year`, in British English with Monday weeks. */
 function plan(year: number, changes: Partial<MonthlyOptions> = {}) {
@@ -29,6 +30,19 @@ function miniMonth(changes: Partial<MonthlyMiniMonth>): MonthlyMiniMonth {
 /** The default content with `changes`. */
 function content(changes: Partial<MonthlyContent>): MonthlyContent {
 	return { ...defaultLayoutOptions('monthly', TEST_ENV).content, ...changes }
+}
+
+/** The pages of `year` with the weekends highlighted as `highlightWeekends` says. */
+function highlighting(year: number, highlightWeekends: WeekendHighlight): MonthPage[] {
+	return plan(year, { content: content({ highlightWeekends }) })
+}
+
+/** The keys of `page`'s days in the weekend color, in order. */
+function highlightedDays(page: MonthPage): string[] {
+	return page.grid.weeks
+		.flatMap((week) => week.days)
+		.filter((day) => day.highlighted)
+		.map((day) => day.key)
 }
 
 describe('planMonthPages', () => {
@@ -126,6 +140,91 @@ describe('planMonthPages', () => {
 		expect(pages[0].grid.showWeekNumbers).toBe(false)
 	})
 
+	it.each(WEEKEND_HIGHLIGHTS)(
+		'colors the weekday names of the weekend with %s, filling them for whole columns',
+		(highlightWeekends) => {
+			const pages = highlighting(2026, highlightWeekends)
+			const weekend = highlightWeekends !== 'off'
+			const filled = highlightWeekends === 'columns'
+			// Monday weeks: Saturday and Sunday are the last two columns.
+			expect(pages[0].grid.weekendColumns).toEqual([
+				false,
+				false,
+				false,
+				false,
+				false,
+				weekend,
+				weekend,
+			])
+			expect(pages[0].grid.filledHeadings).toEqual([
+				false,
+				false,
+				false,
+				false,
+				false,
+				filled,
+				filled,
+			])
+			expect(pages[7].grid.weekendColumns).toBe(pages[0].grid.weekendColumns)
+			expect(pages[7].grid.filledHeadings).toBe(pages[0].grid.filledHeadings)
+		},
+	)
+
+	it('colors the weekend columns from the week start', () => {
+		const pages = plan(2026, {
+			calendar: { year: 2026, locale: 'en-US', weekStart: 0 },
+			content: content({ highlightWeekends: 'columns' }),
+		})
+		expect(pages[0].grid.weekendColumns).toEqual([
+			true,
+			false,
+			false,
+			false,
+			false,
+			false,
+			true,
+		])
+		expect(pages[0].grid.filledHeadings).toEqual([
+			true,
+			false,
+			false,
+			false,
+			false,
+			false,
+			true,
+		])
+	})
+
+	it('colors the weekend days of the month, or of every day shown in whole columns', () => {
+		// January 2026's rows run from Monday, December 29, to Sunday, February 1.
+		const january = [
+			'2026-01-03',
+			'2026-01-04',
+			'2026-01-10',
+			'2026-01-11',
+			'2026-01-17',
+			'2026-01-18',
+			'2026-01-24',
+			'2026-01-25',
+			'2026-01-31',
+		]
+		expect(highlightedDays(highlighting(2026, 'off')[0])).toEqual([])
+		expect(highlightedDays(highlighting(2026, 'days')[0])).toEqual(january)
+		expect(highlightedDays(highlighting(2026, 'columns')[0])).toEqual([
+			...january,
+			'2026-02-01',
+		])
+	})
+
+	it('numbers each row with its ISO week, across the turn of a year', () => {
+		const numbers = (page: MonthPage) => page.grid.weeks.map((week) => week.number)
+		// January 2026 starts on a Thursday, in week 1; its December ends in week 53.
+		expect(numbers(plan(2026)[0])).toEqual([1, 2, 3, 4, 5])
+		expect(numbers(plan(2026)[11])).toEqual([49, 50, 51, 52, 53])
+		// January 2027 starts on a Friday, in 2026's week 53.
+		expect(numbers(plan(2027)[0])).toEqual([53, 1, 2, 3, 4])
+	})
+
 	it('writes the events in their days of the month, yearly ones every year', () => {
 		const events = [
 			'0000-01-01 New Year',
@@ -133,7 +232,9 @@ describe('planMonthPages', () => {
 			'2027-01-01 Later',
 			'not an event',
 		]
-		const days = plan(2026, { events }).flatMap((page) => page.grid.weeks.flat())
+		const days = plan(2026, { events }).flatMap((page) =>
+			page.grid.weeks.flatMap((week) => week.days),
+		)
 		const newYear = days.find((day) => day.key === '2026-01-01' && day.inMonth)!
 		expect(newYear.events).toEqual(['New Year', 'Holiday'])
 		// January 1 also shows in December's grid, as a day of another month, without events.

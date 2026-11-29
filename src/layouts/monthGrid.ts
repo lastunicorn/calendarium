@@ -1,8 +1,13 @@
-import { buildMonth, type CalendarMonth } from '../core/calendar'
+import { buildMonth, weekNumber, type CalendarDay, type CalendarMonth } from '../core/calendar'
 import { eventNames, type CalendarEvent } from '../core/events'
 import { monthYearName, weekdayNames, type WeekdayFormat } from '../core/locale'
 import { isBoolean, oneOf, type Validators } from '../core/validation'
-import { WEEKEND_HIGHLIGHTS, type WeekendHighlight } from '../core/weekend'
+import {
+	isHighlightedColumn,
+	isHighlightedDay,
+	WEEKEND_HIGHLIGHTS,
+	type WeekendHighlight,
+} from '../core/weekend'
 import type { CalendarModel } from './common'
 
 /**
@@ -86,14 +91,40 @@ export const MINI_MONTH_VALIDATORS: Validators<MiniMonthOptions> = {
 	...MINI_MONTH_STYLE_VALIDATORS,
 }
 
+/** A day of a mini month, as drawn. */
+export interface MiniMonthDay extends CalendarDay {
+	/**
+	 * In the weekend color: a weekend day, with `highlightWeekends` `columns`, or `days` for a day of
+	 * the month (`isHighlightedDay`).
+	 */
+	highlighted: boolean
+}
+
+/** A row of a mini month, as drawn. */
+export interface MiniMonthWeek {
+	/**
+	 * Its ISO week number (`weekNumber`); `null` for a trailing row with no day of the month, left
+	 * blank.
+	 */
+	number: number | null
+	days: MiniMonthDay[]
+}
+
 /** A month grid drawn small, as a page plans it: the props of the `MiniMonth` that draws it. */
 export interface MiniMonthPlan {
+	/** The month drawn, its rows as `weeks`. */
 	month: CalendarMonth
 	/** The month's name, above the grid. */
 	name: string
 	/** Weekday labels, ordered from the week start. */
 	weekdays: string[]
-	highlightWeekends: WeekendHighlight
+	/**
+	 * Whether each weekday label is in the weekend color, in the order of `weekdays`
+	 * (`isHighlightedColumn`).
+	 */
+	weekendColumns: boolean[]
+	/** The month's 6 rows, so that months drawn side by side line up. */
+	weeks: MiniMonthWeek[]
 	showWeekNumbers: boolean
 	/** The size of a mini month in a page's corner; left out for a month grid drawn full size. */
 	size?: MiniMonthSize
@@ -116,25 +147,73 @@ export function monthEventDays(events: readonly CalendarEvent[], month: Calendar
 /** What a mini month marks for the page it is on: its day, its week, the days with an event. */
 export type MiniMonthMarks = Pick<MiniMonthPlan, 'markedDay' | 'markedWeek' | 'eventDays'>
 
+/** What a mini month's grid options decide: all of its plan but its title, its size and its marks. */
+export type MiniMonthGrid = Pick<
+	MiniMonthPlan,
+	'month' | 'weekdays' | 'weekendColumns' | 'weeks' | 'showWeekNumbers'
+>
+
 /**
- * Plans the mini months of a layout's pages in `style`: each a month given, titled with its name,
- * followed by its year with `showYear`, with the marks given. The weekday labels are built once,
- * every mini month sharing them.
+ * Plans the grids of months drawn as `MiniMonth`s in `grid`'s options, each a month given: its rows,
+ * their week numbers, and the days and weekday labels in the weekend color. The weekday labels and
+ * their colors are built once, every grid sharing them, and each month's rows once, every page
+ * drawing that month sharing them.
+ */
+export function miniMonthGridPlanner(
+	grid: MonthGridOptions,
+	locale: string,
+	model: CalendarModel,
+): (month: CalendarMonth) => MiniMonthGrid {
+	const { highlightWeekends, showWeekNumbers } = grid
+	const weekdays = weekdayNames(locale, model.weekStart, grid.weekdayFormat)
+	// Every row starts on the week start, so the year's first one has each column's weekday.
+	const weekendColumns = model.months[0].weeks[0].map((day) =>
+		isHighlightedColumn(day, highlightWeekends),
+	)
+	/** Each month's rows, by its year and month, planned the first time the month is drawn. */
+	const monthWeeks = new Map<number, MiniMonthWeek[]>()
+
+	function planWeeks(month: CalendarMonth): MiniMonthWeek[] {
+		const key = month.year * 12 + month.month
+		let weeks = monthWeeks.get(key)
+		if (weeks === undefined) {
+			weeks = month.weeks.map((week) => ({
+				number: week.some((day) => day.inMonth) ? weekNumber(week) : null,
+				days: week.map((day) => ({
+					...day,
+					highlighted: isHighlightedDay(day, highlightWeekends),
+				})),
+			}))
+			monthWeeks.set(key, weeks)
+		}
+		return weeks
+	}
+
+	return (month) => ({
+		month,
+		weekdays,
+		weekendColumns,
+		weeks: planWeeks(month),
+		showWeekNumbers,
+	})
+}
+
+/**
+ * Plans the mini months of a layout's pages in `style`: each a month given, its grid planned by
+ * `miniMonthGridPlanner`, titled with its name, followed by its year with `showYear`, with the marks
+ * given.
  */
 export function miniMonthPlanner(
 	style: MiniMonthStyle,
 	locale: string,
 	model: CalendarModel,
 ): (month: CalendarMonth, marks?: MiniMonthMarks) => MiniMonthPlan {
-	const weekdays = weekdayNames(locale, model.weekStart, style.weekdayFormat)
+	const planGrid = miniMonthGridPlanner(style, locale, model)
 	return (month, marks = {}) => ({
-		month,
+		...planGrid(month),
 		name: style.showYear
 			? monthYearName(locale, month.year, month.month)
 			: model.monthNames[month.month],
-		weekdays,
-		highlightWeekends: style.highlightWeekends,
-		showWeekNumbers: style.showWeekNumbers,
 		size: style.size,
 		...marks,
 	})

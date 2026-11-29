@@ -56,7 +56,7 @@ describe('planYearPage', () => {
 			'November',
 			'December',
 		])
-		expect(months.every((month) => month.month.weeks.length === 6)).toBe(true)
+		expect(months.every((month) => month.weeks.length === 6)).toBe(true)
 		expect(months[0].markedDay).toBeUndefined()
 	})
 

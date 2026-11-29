@@ -51,6 +51,14 @@ export function layoutSpec<K extends LayoutId>(layout: K): LayoutSpec<LayoutOpti
 }
 
 /**
+ * Whether `layout`'s pages are shown as spreads with `options`: when its spec's `facingPages` says
+ * they face each other, outside a booklet, whose sheets each hold two pages already.
+ */
+export function showsSpreads<K extends LayoutId>(layout: K, options: LayoutOptions[K]): boolean {
+	return !options.page.booklet && (layoutSpec(layout).facingPages?.(options) ?? false)
+}
+
+/**
  * Untrusted options stored for `layout`, brought from format `version` to the next by that
  * layout's own step; returned as is for an unknown layout, or one whose options did not change.
  */

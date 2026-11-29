@@ -1,7 +1,7 @@
-import { visibleWeeks, type CalendarDay } from '../../core/calendar'
+import { visibleWeeks, weekNumber, type CalendarDay } from '../../core/calendar'
 import { eventNames } from '../../core/events'
 import { monthYearName, weekdayNames } from '../../core/locale'
-import type { WeekendHighlight } from '../../core/weekend'
+import { isFilledColumnHeading, isHighlightedColumn, isHighlightedDay } from '../../core/weekend'
 import type { CalendarModel } from '../common'
 import type { HeadingAlign } from '../heading'
 import { miniMonthPlanner, monthAt, type MiniMonthPlan } from '../monthGrid'
@@ -9,17 +9,38 @@ import type { DayNumber, MonthlyOptions } from './options'
 
 /** A day's cell in a month grid. */
 export interface MonthGridDay extends CalendarDay {
+	/**
+	 * In the weekend color: a weekend day, with `highlightWeekends` `columns`, or `days` for a day of
+	 * the month (`isHighlightedDay`).
+	 */
+	highlighted: boolean
 	/** The names of its events, written in the cell; none for a day of another month. */
 	events: string[]
+}
+
+/** A row of a month grid. */
+export interface MonthGridWeek {
+	/** Its ISO week number (`weekNumber`), in the column before it with `showWeekNumbers`. */
+	number: number
+	days: MonthGridDay[]
 }
 
 /** A month drawn as a page of large writing cells: the props of the `MonthGrid` that draws it. */
 export interface MonthGridPlan {
 	/** The rows holding a day of the month: 4–6, as on a wall calendar. */
-	weeks: MonthGridDay[][]
+	weeks: MonthGridWeek[]
 	/** Weekday labels, ordered from the week start. */
 	weekdays: string[]
-	highlightWeekends: WeekendHighlight
+	/**
+	 * Whether each weekday label is in the weekend color, in the order of `weekdays`
+	 * (`isHighlightedColumn`).
+	 */
+	weekendColumns: boolean[]
+	/**
+	 * Whether each weekday label has the weekend background too, heading its shaded column, in the
+	 * order of `weekdays` (`isFilledColumnHeading`).
+	 */
+	filledHeadings: boolean[]
 	showWeekNumbers: boolean
 	/** Whether the days of the previous and next month show their numbers, or leave their cells blank. */
 	showAdjacentMonthDays: boolean
@@ -57,7 +78,12 @@ export interface MonthPage {
 export function planMonthPages(options: MonthlyOptions, model: CalendarModel): MonthPage[] {
 	const { year, locale } = options.calendar
 	const { header, miniMonth, content } = options
+	const { highlightWeekends } = content
 	const weekdays = weekdayNames(locale, model.weekStart, content.weekdayFormat)
+	// Every row starts on the week start, so the year's first one has each column's weekday.
+	const columns = model.months[0].weeks[0]
+	const weekendColumns = columns.map((day) => isHighlightedColumn(day, highlightWeekends))
+	const filledHeadings = columns.map((day) => isFilledColumnHeading(day, highlightWeekends))
 	const planMiniMonth = miniMonthPlanner(miniMonth, locale, model)
 	const title = header.title.trim()
 
@@ -70,14 +96,17 @@ export function planMonthPages(options: MonthlyOptions, model: CalendarModel): M
 			headingAlign: header.alignment,
 			headingFontSize: header.fontSize,
 			grid: {
-				weeks: visibleWeeks(month).map((week) =>
-					week.map((day) => ({
+				weeks: visibleWeeks(month).map((week) => ({
+					number: weekNumber(week),
+					days: week.map((day) => ({
 						...day,
+						highlighted: isHighlightedDay(day, highlightWeekends),
 						events: day.inMonth ? eventNames(model.events, day) : [],
 					})),
-				),
+				})),
 				weekdays,
-				highlightWeekends: content.highlightWeekends,
+				weekendColumns,
+				filledHeadings,
 				showWeekNumbers: content.showWeekNumbers,
 				showAdjacentMonthDays: content.showAdjacentMonthDays,
 				showGridLines: content.showGridLines,
