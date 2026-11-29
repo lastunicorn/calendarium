@@ -609,10 +609,9 @@ describe('App preferences', () => {
 		createProject('', 'yearly')
 		localStorage.clear()
 		openSection('Page')
-		expect(JSON.parse(localStorage.getItem('calendarium-preferences')!)).toMatchObject({
-			openSection: 'page',
-		})
-		expect(Object.keys(localStorage)).toEqual(['calendarium-preferences'])
+		expect(ports.preferences.stored).toMatchObject({ openSection: 'page' })
+		// Opening a section changes no project, so nothing of the workspace is written.
+		expect(Object.keys(localStorage)).toEqual([])
 	})
 })
 

@@ -2,9 +2,30 @@ import type { Environment } from '../core/environment'
 import type { Ports } from '../ports'
 import type { EnvironmentAccess } from '../ports/EnvironmentAccess'
 import type { IdAccess } from '../ports/IdAccess'
+import type { PreferencesAccess } from '../ports/PreferencesAccess'
 import type { PrinterAccess } from '../ports/PrinterAccess'
 import { BROWSER_PROJECT_FILES, type ProjectFileAccess } from '../ports/ProjectFileAccess'
 import { TEST_ENV } from './environment'
+
+/** Preferences kept in memory, as the browser keeps them: a copy, written whole. */
+export interface MemoryPreferences extends PreferencesAccess {
+	/** What was last written, or `stored` given; `null` when nothing was. */
+	readonly stored: unknown
+}
+
+/** Preferences kept in memory, starting from `stored`, none unless given. */
+export function memoryPreferences(stored: unknown = null): MemoryPreferences {
+	let kept = structuredClone(stored)
+	return {
+		read: () => structuredClone(kept),
+		write: (preferences) => {
+			kept = structuredClone(preferences)
+		},
+		get stored() {
+			return kept
+		},
+	}
+}
 
 /** An environment that stays `env`, `TEST_ENV` unless given. */
 export function fixedEnvironment(env: Environment = TEST_ENV): EnvironmentAccess {
@@ -69,6 +90,7 @@ function countingPrinter(): CountingPrinter {
 
 /** The ports a test runs on: each records what it is asked, and reaches nothing outside the test. */
 export interface TestPorts extends Ports {
+	preferences: MemoryPreferences
 	environment: EnvironmentAccess
 	ids: IdAccess
 	projectFiles: RecordingProjectFiles
@@ -78,6 +100,7 @@ export interface TestPorts extends Ports {
 /** Fresh test ports, for a test to give the app (`PortsContext`) and read back. */
 export function testPorts(): TestPorts {
 	return {
+		preferences: memoryPreferences(),
 		environment: fixedEnvironment(),
 		ids: sequentialIds(),
 		projectFiles: recordingProjectFiles(),

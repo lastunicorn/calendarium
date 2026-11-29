@@ -31,7 +31,7 @@ It also fails on a read of the environment outside the files allowed to make it,
 | -------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
 | `new Date(`                                              | `core/calendar.ts` (`utcDate`), `ports/EnvironmentAccess.ts`                                                                    |
 | `navigator`                                              | `ports/EnvironmentAccess.ts`                                                                                                    |
-| `localStorage`, `sessionStorage`                         | `workspace/storage.ts`, `preferences/storage.ts`                                                                                |
+| `localStorage`, `sessionStorage`                         | `ports/browserStorage.ts`, `workspace/storage.ts`                                                                               |
 | `crypto.`                                                | `ports/IdAccess.ts`                                                                                                             |
 | `window.print`, `print()`                                | `ports/PrinterAccess.ts`                                                                                                        |
 | A file's `.text()`, `createObjectURL`, `revokeObjectURL` | `ports/ProjectFileAccess.ts`                                                                                                    |
@@ -72,16 +72,17 @@ What the app reads from where it runs, today's year and the browser's language, 
 
 What the app needs from outside it: each external resource it reaches, behind a port named and shaped after the need, not after what fulfills it, so that two needs one resource meets are two ports. See [ADR 0015](adr/0015-external-resources-behind-ports.md).
 
-- A port is an interface of functions in `ports/<Name>Access.ts`, beside its browser adapter, a `BROWSER_*` constant; a helper two adapters share has no `Access` suffix. `ports/index.ts` collects the ports in `Ports`, and the browser's adapters in `BROWSER_PORTS`.
+- A port is an interface of functions in `ports/<Name>Access.ts`, beside its browser adapter, a `BROWSER_*` constant; a helper two adapters share has no `Access` suffix, as `browserStorage.ts`, the one file touching `localStorage`, which the storage ports' adapters share (`storedText`, `storeText`, `removeKey`, `keysStartingWith`, a refused write named `quota` or `unavailable`). `ports/index.ts` collects the ports in `Ports`, and the browser's adapters in `BROWSER_PORTS`.
 - The UI takes the ports from `PortsContext` (`ui/ports.ts`, read by `usePorts()`), which `main.tsx`, the composition root, gives `BROWSER_PORTS`; the domain gets what it needs from them as arguments. Above `ports/`, outside `ui/`, a port is imported for its types only ([the layers test](#the-layers-test)).
 - An adapter owns where things are kept (keys, the browser's names for its errors), the domain what they say (formats, versions, validation, which records to write). A port doesn't throw: its adapter names a failure, or drops it where the app needn't know.
 - Tests give the app `testPorts()` (`src/test/ports.ts`), whose ports record what they are asked and reach nothing outside the test; each browser adapter is tested beside it.
 
-| Port                | The need                                                                 | Browser adapter                                               |
-| ------------------- | ------------------------------------------------------------------------ | ------------------------------------------------------------- |
-| `EnvironmentAccess` | What a new calendar starts from: this year, the user's language          | `BROWSER_ENVIRONMENT`: the system clock, `navigator.language` |
-| `IdAccess`          | New project ids, unique across tabs, browsers and files                  | `BROWSER_IDS`: random v4 UUIDs, from `crypto.getRandomValues` |
-| `ProjectFileAccess` | A project file the user chose, read unless too large; one saved for them | `BROWSER_PROJECT_FILES`: the file input's `File`, a download  |
-| `PrinterAccess`     | The pages printed, on paper or to a PDF                                  | `BROWSER_PRINTER`: `window.print()`                           |
+| Port                | The need                                                                 | Browser adapter                                                                       |
+| ------------------- | ------------------------------------------------------------------------ | ------------------------------------------------------------------------------------- |
+| `PreferencesAccess` | The viewer's preferences, one object, apart from the user's data         | `BROWSER_PREFERENCES`: `calendarium-preferences`, and the keys of builds before 4.6.0 |
+| `EnvironmentAccess` | What a new calendar starts from: this year, the user's language          | `BROWSER_ENVIRONMENT`: the system clock, `navigator.language`                         |
+| `IdAccess`          | New project ids, unique across tabs, browsers and files                  | `BROWSER_IDS`: random v4 UUIDs, from `crypto.getRandomValues`                         |
+| `ProjectFileAccess` | A project file the user chose, read unless too large; one saved for them | `BROWSER_PROJECT_FILES`: the file input's `File`, a download                          |
+| `PrinterAccess`     | The pages printed, on paper or to a PDF                                  | `BROWSER_PRINTER`: `window.print()`                                                   |
 
 The other resources are read where [the layers test](#the-layers-test) says, until each moves behind its port.

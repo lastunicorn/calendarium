@@ -1,84 +1,57 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 
-import { memoryStorage } from '../test/memoryStorage'
+import { memoryPreferences } from '../test/ports'
 import { defaultPreferences } from './Preferences'
 import { loadPreferences, savePreferences } from './storage'
 
 describe('preferences storage', () => {
-	beforeEach(() => {
-		vi.stubGlobal('localStorage', memoryStorage())
-	})
-
-	afterEach(() => {
-		vi.unstubAllGlobals()
-	})
-
-	it('loads the defaults when nothing is stored', () => {
-		expect(loadPreferences()).toEqual(defaultPreferences())
+	it('loads the defaults when nothing is stored, or not an object', () => {
+		expect(loadPreferences(memoryPreferences())).toEqual(defaultPreferences())
+		expect(loadPreferences(memoryPreferences('wide'))).toEqual(defaultPreferences())
 	})
 
 	it('round-trips the preferences', () => {
+		const access = memoryPreferences()
 		const preferences = {
 			sidebarWidth: 512,
 			openSection: 'events' as const,
 			previewZoom: 'fit-width' as const,
 			theme: 'dark' as const,
 		}
-		savePreferences(preferences)
-		expect(loadPreferences()).toEqual(preferences)
+		savePreferences(access, preferences)
+		expect(loadPreferences(access)).toEqual(preferences)
 	})
 
-	it('reads the keys of earlier builds, and drops them once saved', () => {
-		localStorage.setItem('calendarium-sidebar-width', '400')
-		localStorage.setItem('calendarium-open-sections', '["Calendar"]')
-		const preferences = loadPreferences()
-		expect(preferences).toEqual({
-			...defaultPreferences(),
-			sidebarWidth: 400,
-			openSection: 'calendar',
-		})
-
-		savePreferences(preferences)
-		expect(localStorage.getItem('calendarium-sidebar-width')).toBeNull()
-		expect(localStorage.getItem('calendarium-open-sections')).toBeNull()
-		expect(loadPreferences()).toEqual(preferences)
+	it('reads the stored fields one by one, the others at their defaults', () => {
+		const access = memoryPreferences({ sidebarWidth: 400, theme: 'sepia' })
+		expect(loadPreferences(access)).toEqual({ ...defaultPreferences(), sidebarWidth: 400 })
 	})
 
 	it('reads the open section by its id where earlier builds stored its title', () => {
-		localStorage.setItem('calendarium-preferences', '{"openSection":"Mini calendar"}')
-		expect(loadPreferences().openSection).toBe('miniMonth')
-		localStorage.setItem('calendarium-preferences', '{"openSection":"Appearance"}')
-		expect(loadPreferences().openSection).toBeNull()
-		localStorage.setItem('calendarium-preferences', '{"openSection":"constructor"}')
-		expect(loadPreferences().openSection).toBeNull()
-	})
-
-	it('ignores the earlier builds’ keys once the preferences were saved', () => {
-		savePreferences({ ...defaultPreferences(), sidebarWidth: 360 })
-		localStorage.setItem('calendarium-sidebar-width', '400')
-		expect(loadPreferences().sidebarWidth).toBe(360)
+		expect(
+			loadPreferences(memoryPreferences({ openSection: 'Mini calendar' })).openSection,
+		).toBe('miniMonth')
+		// As builds before 4.6.0 kept it, which the port reads in today's shape.
+		expect(
+			loadPreferences(memoryPreferences({ sidebarWidth: 400, openSection: 'Calendar' })),
+		).toEqual({ ...defaultPreferences(), sidebarWidth: 400, openSection: 'calendar' })
+		expect(loadPreferences(memoryPreferences({ openSection: 'Appearance' })).openSection).toBe(
+			null,
+		)
+		expect(loadPreferences(memoryPreferences({ openSection: 'constructor' })).openSection).toBe(
+			null,
+		)
 	})
 
 	it('keeps the fields a later version stored when saving', () => {
-		localStorage.setItem('calendarium-preferences', '{"language":"fr","sidebarWidth":400}')
-		savePreferences({ ...defaultPreferences(), sidebarWidth: 420 })
-		expect(JSON.parse(localStorage.getItem('calendarium-preferences')!)).toEqual({
+		const access = memoryPreferences({ language: 'fr', sidebarWidth: 400 })
+		savePreferences(access, { ...defaultPreferences(), sidebarWidth: 420 })
+		expect(access.stored).toEqual({
 			language: 'fr',
 			sidebarWidth: 420,
 			openSection: null,
 			previewZoom: 100,
 			theme: 'system',
 		})
-	})
-
-	it('falls back to the defaults for stored text that is not JSON', () => {
-		localStorage.setItem('calendarium-preferences', '{not json')
-		expect(loadPreferences()).toEqual(defaultPreferences())
-	})
-
-	it('works without storage', () => {
-		vi.stubGlobal('localStorage', undefined)
-		expect(loadPreferences()).toEqual(defaultPreferences())
-		expect(() => savePreferences(defaultPreferences())).not.toThrow()
 	})
 })
