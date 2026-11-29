@@ -4,7 +4,7 @@ import type { Patch } from '../core/data'
 import type { LayoutId, LayoutOptions } from '../layouts'
 import type { Ports } from '../ports'
 import type { SaveFailure } from '../ports/WorkspaceAccess'
-import { newProjectId, type Project, type ProjectId } from '../workspace/Project'
+import type { Project, ProjectId } from '../workspace/Project'
 import { loadWorkspace, saveWorkspace } from '../workspace/storage'
 import { workspaceReducer, type WorkspaceAction } from '../workspace/workspaceReducer'
 import { usePorts } from './ports'
@@ -46,7 +46,7 @@ export function useWorkspace() {
 	 * one is open; gives its id.
 	 */
 	function createProject(name: string, layout: LayoutId, open = true): ProjectId {
-		const id = newProjectId(ids)
+		const id = ids.newId()
 		dispatch({ type: 'createProject', id, name, layout, env: environment.current(), open })
 		return id
 	}
@@ -75,7 +75,7 @@ export function useWorkspace() {
 
 	/** Adds an opened file's project, or replaces the one with its id, and opens it. */
 	function importProject(project: Project<ProjectId | null>) {
-		const id = project.id ?? newProjectId(ids)
+		const id = project.id ?? ids.newId()
 		dispatch({ type: 'importProject', project: { ...project, id } })
 	}
 

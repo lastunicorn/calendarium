@@ -12,7 +12,7 @@ import type { IdAccess } from '../ports/IdAccess'
 import type { SaveFailure, WorkspaceAccess } from '../ports/WorkspaceAccess'
 import { legacyWorkspace } from './legacy'
 import { isFromLaterVersion } from './migrations'
-import { isProjectId, newProjectId, projectOf, type Project, type ProjectId } from './Project'
+import { isProjectId, projectOf, type Project, type ProjectId } from './Project'
 import { parseProjectDocument, serializeProject } from './projectDocument'
 import { APP_VERSION, FORMAT_VERSION } from './version'
 import { projectList, type Workspace } from './Workspace'
@@ -108,7 +108,7 @@ function migrateLegacy(access: WorkspaceAccess, env: Environment, ids: IdAccess)
 		if (!shown && !Object.hasOwn(legacy.layouts, layout)) continue
 		const options = parseOptions(layoutSpec(layout), legacy.layouts[layout], env)
 		if (!shown && hasDefaultsBesidesYear(layout, options, env)) continue
-		const project = projectOf({ id: newProjectId(ids), name: '', layout, options })
+		const project = projectOf({ id: ids.newId(), name: '', layout, options })
 		projects.push(project)
 		if (shown) open = project.id
 	}

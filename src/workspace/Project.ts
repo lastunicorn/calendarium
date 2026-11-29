@@ -1,5 +1,4 @@
 import type { LayoutId, LayoutOptions } from '../layouts'
-import type { IdAccess } from '../ports/IdAccess'
 
 /** A project's identity, kept whatever its name: a lowercase v4 UUID (`isProjectId`). */
 export type ProjectId = string
@@ -49,9 +48,4 @@ const PROJECT_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9
 /** Whether `value` is a project id: a v4 UUID, in lowercase. */
 export function isProjectId(value: unknown): value is ProjectId {
 	return typeof value === 'string' && PROJECT_ID.test(value)
-}
-
-/** A new project id, from `ids`, whose lowercase v4 UUIDs are what `isProjectId` checks. */
-export function newProjectId(ids: IdAccess): ProjectId {
-	return ids.newId()
 }
