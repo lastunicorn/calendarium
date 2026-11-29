@@ -9,7 +9,7 @@ import { WorkspaceForm } from './ui/sidebar/WorkspaceForm'
 import { usePreferences } from './ui/usePreferences'
 import { useTheme } from './ui/useTheme'
 import { useWorkspace } from './ui/useWorkspace'
-import type { Project, ProjectId } from './workspace/Project'
+import type { ProjectId } from './workspace/Project'
 
 export default function App() {
 	const {
@@ -21,7 +21,6 @@ export default function App() {
 		updateOptions,
 		resetOptions,
 		deleteProject,
-		importProject,
 	} = useWorkspace()
 	const { preferences, resizeSidebar, toggleSection, zoomPreview, changeTheme } = usePreferences()
 	useTheme(preferences.theme)
@@ -71,8 +70,7 @@ export default function App() {
 		setRequested('preview')
 	}
 
-	function handleImportProject(project: Project<ProjectId | null>) {
-		importProject(project)
+	function handleProjectFileOpened() {
 		setRequested('preview')
 	}
 
@@ -92,7 +90,7 @@ export default function App() {
 					onUpdate={updateOptions}
 					onNewProject={handleNewProject}
 					onManageProjects={handleManageProjects}
-					onImportProject={handleImportProject}
+					onProjectFileOpened={handleProjectFileOpened}
 					openSection={preferences.openSection}
 					onToggleSection={toggleSection}
 					manageProjectsRef={manageProjects}

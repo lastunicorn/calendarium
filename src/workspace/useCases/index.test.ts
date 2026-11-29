@@ -4,6 +4,7 @@ import { defaultLayoutOptions } from '../../layouts'
 import { TEST_ENV } from '../../test/environment'
 import { testPorts } from '../../test/ports'
 import { storeSavingAtOnce } from '../../test/workspaceStore'
+import { serializeProject } from '../projectDocument'
 import { openProject } from '../Workspace'
 import { bindWorkspaceUseCases } from './index'
 
@@ -52,13 +53,25 @@ describe('bindWorkspaceUseCases', () => {
 		expect(useCases.deleteProject(FIRST)).toBe(SECOND)
 		expect(current().open).toBe(SECOND)
 
-		const imported = { ...current().projects[SECOND], id: null, name: 'Office' }
-		useCases.importProject(imported)
-		expect(openProject(current())?.name).toBe('Office')
-		expect(Object.keys(current().projects)).toHaveLength(2)
-
 		expect(useCases.layoutDefaults('daily')).toEqual(defaultLayoutOptions('daily', TEST_ENV))
 		// Every change saved, the last one included.
 		expect(JSON.parse(ports.workspace.record!)).toMatchObject({ open: current().open })
+	})
+
+	it('binds opening a file, and confirming its overwrite, to the store and the ports', async () => {
+		const { useCases } = bound()
+		const current = () => useCases.current().workspace
+		useCases.createProject({ name: 'Home', layout: 'yearly', open: true })
+		const text = serializeProject(
+			{ ...current().projects[FIRST], name: 'Office' },
+			{ pretty: true },
+		)
+		const file = { name: 'office.json', size: text.length, text: async () => text }
+
+		const outcome = await useCases.openProjectFile(file)
+		expect(outcome.kind).toBe('overwrites')
+		if (outcome.kind !== 'overwrites') return
+		expect(useCases.confirmOverwrite(outcome.pending).kind).toBe('opened')
+		expect(openProject(current())?.name).toBe('Office')
 	})
 })

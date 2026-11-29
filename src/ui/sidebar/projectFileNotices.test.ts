@@ -1,26 +1,10 @@
 import { describe, expect, it } from 'vitest'
 
-import { defaultLayoutOptions } from '../../layouts'
-import { TEST_ENV } from '../../test/environment'
-import {
-	describeOpened,
-	describeRejected,
-	describeSaveFailure,
-	type OpenedFile,
-} from './projectFileNotices'
+import type { OpenedProjectFileOutcome } from '../../workspace/useCases'
+import { describeOpened, describeRejected, describeSaveFailure } from './projectFileNotices'
 
-function opened(ignored: string[], newer: boolean): OpenedFile {
-	return {
-		ok: true,
-		project: {
-			id: null,
-			name: '',
-			layout: 'monthly',
-			options: defaultLayoutOptions('monthly', TEST_ENV),
-		},
-		ignored,
-		newer,
-	}
+function opened(ignored: string[], newer: boolean): OpenedProjectFileOutcome {
+	return { kind: 'opened', ignored, newer }
 }
 
 describe('describeOpened', () => {
@@ -56,13 +40,13 @@ describe('describeOpened', () => {
 
 describe('describeRejected', () => {
 	it('says why each file could not be opened', () => {
-		expect(describeRejected('notes.txt', { ok: false, reason: 'notProject' })).toBe(
+		expect(describeRejected('notes.txt', { kind: 'rejected', reason: 'notProject' })).toBe(
 			'notes.txt is not a calendar document file.',
 		)
-		expect(describeRejected('work.json', { ok: false, reason: 'unknownLayout' })).toBe(
+		expect(describeRejected('work.json', { kind: 'rejected', reason: 'unknownLayout' })).toBe(
 			'work.json was made by a newer version, with a layout this one doesn’t have.',
 		)
-		expect(describeRejected('video.json', { ok: false, reason: 'tooLarge' })).toBe(
+		expect(describeRejected('video.json', { kind: 'rejected', reason: 'tooLarge' })).toBe(
 			'video.json is too large to be a calendar document file (over 1 MB).',
 		)
 	})

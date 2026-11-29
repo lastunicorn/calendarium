@@ -30,6 +30,5 @@ export function useWorkspace() {
 		resetOptions: useCases.resetOptions,
 		/** Deletes a project, its neighbor opening if it was open; gives the project to choose next. */
 		deleteProject: useCases.deleteProject,
-		importProject: useCases.importProject,
 	}
 }

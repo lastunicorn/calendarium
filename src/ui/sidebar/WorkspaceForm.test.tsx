@@ -39,7 +39,7 @@ const PROJECT_ACTIONS = {
 	onRenameProject: noop,
 	onNewProject: noop,
 	onManageProjects: noop,
-	onImportProject: noop,
+	onProjectFileOpened: noop,
 }
 
 type FormProps = Omit<ComponentProps<typeof WorkspaceForm>, 'openSection' | 'onToggleSection'>

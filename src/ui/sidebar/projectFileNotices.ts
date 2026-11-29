@@ -1,17 +1,14 @@
 import type { SaveFailure } from '../../ports/WorkspaceAccess'
-import type { OpenedProjectFile } from '../../workspace/projectFile'
-
-/** A project file that was read. */
-export type OpenedFile = Extract<OpenedProjectFile, { ok: true }>
-
-/** A file that could not be read as a project. */
-export type RejectedFile = Extract<OpenedProjectFile, { ok: false }>
+import type { OpenedProjectFileOutcome, RejectedProjectFileOutcome } from '../../workspace/useCases'
 
 /**
  * What to tell the user about an opened project file made by a newer version, or with invalid fields;
  * empty when there is nothing to report.
  */
-export function describeOpened(fileName: string, { ignored, newer }: OpenedFile): string {
+export function describeOpened(
+	fileName: string,
+	{ ignored, newer }: OpenedProjectFileOutcome,
+): string {
 	const notices = []
 	if (newer) {
 		notices.push(`Opened ${fileName}, made by a newer version; some settings may be ignored.`)
@@ -29,7 +26,7 @@ export function describeOpened(fileName: string, { ignored, newer }: OpenedFile)
 }
 
 /** Why a file could not be opened, for the user. */
-export function describeRejected(fileName: string, { reason }: RejectedFile): string {
+export function describeRejected(fileName: string, { reason }: RejectedProjectFileOutcome): string {
 	switch (reason) {
 		case 'notProject':
 			return `${fileName} is not a calendar document file.`

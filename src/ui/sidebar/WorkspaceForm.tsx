@@ -4,7 +4,6 @@ import type { Patch } from '../../core/data'
 import type { LayoutId, LayoutOptions } from '../../layouts'
 import type { SaveFailure } from '../../ports/WorkspaceAccess'
 import type { SectionId } from '../../preferences/Preferences'
-import type { Project, ProjectId } from '../../workspace/Project'
 import type { UpdateLayoutOptions } from '../../workspace/useCases'
 import { openProject, type Workspace } from '../../workspace/Workspace'
 import { layoutView } from '../layouts/registry'
@@ -27,8 +26,8 @@ interface WorkspaceFormProps {
 	onNewProject: () => void
 	/** Shows Documents, or the preview again while Documents shows. */
 	onManageProjects: () => void
-	/** Adds an opened file's project, or replaces the one with its id, and opens it. */
-	onImportProject: (project: Project<ProjectId | null>) => void
+	/** Tells that a file's project was opened, adding it or replacing the one with its id. */
+	onProjectFileOpened: () => void
 	/** The open section, from the viewer's preferences; `null` when all are closed. */
 	openSection: SectionId | null
 	onToggleSection: (id: SectionId) => void
@@ -72,7 +71,7 @@ export function WorkspaceForm({
 	onUpdate,
 	onNewProject,
 	onManageProjects,
-	onImportProject,
+	onProjectFileOpened,
 	openSection,
 	onToggleSection,
 	manageProjectsRef,
@@ -94,7 +93,7 @@ export function WorkspaceForm({
 					onRename={onRenameProject}
 					onNew={onNewProject}
 					onManage={onManageProjects}
-					onImport={onImportProject}
+					onFileOpened={onProjectFileOpened}
 					manageRef={manageProjectsRef}
 				/>
 				{/* Keyed so half-typed field drafts don't carry over to another project. */}

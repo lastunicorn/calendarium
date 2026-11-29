@@ -1,12 +1,17 @@
 import type { Patch } from '../../core/data'
 import type { LayoutId, LayoutOptions } from '../../layouts'
 import type { Ports } from '../../ports'
-import type { Project, ProjectId } from '../Project'
+import type { ProjectId } from '../Project'
 import type { WorkspaceAction } from '../workspaceReducer'
 import { createProject, type CreateProjectInput } from './createProject'
 import { deleteProject } from './deleteProject'
-import { importProject } from './importProject'
 import { layoutDefaults } from './layoutDefaults'
+import {
+	confirmOverwrite,
+	openProjectFile,
+	type ChosenFile,
+	type PendingImport,
+} from './openProjectFile'
 import { resetOptions } from './resetOptions'
 import type { WorkspaceStore } from './shared/workspaceStore'
 
@@ -15,6 +20,13 @@ import type { WorkspaceStore } from './shared/workspaceStore'
 
 export { workspaceStore, type WorkspaceState, type WorkspaceStore } from './shared/workspaceStore'
 export type { CreateProjectInput } from './createProject'
+export type {
+	ChosenFile,
+	OpenedProjectFileOutcome,
+	OpenProjectFileOutcome,
+	PendingImport,
+	RejectedProjectFileOutcome,
+} from './openProjectFile'
 
 /**
  * Changes some of one layout's options, nested objects field by field; ignored for another layout
@@ -32,7 +44,7 @@ export type UpdateLayoutOptions = <K extends LayoutId>(
  */
 export function bindWorkspaceUseCases(
 	store: WorkspaceStore,
-	ports: Pick<Ports, 'environment' | 'ids'>,
+	ports: Pick<Ports, 'environment' | 'ids' | 'projectFiles'>,
 ) {
 	const deps = { store, ...ports }
 
@@ -60,9 +72,8 @@ export function bindWorkspaceUseCases(
 			resetOptions(deps)
 		},
 		deleteProject: (id: ProjectId) => deleteProject(deps, id),
-		importProject: (project: Project<ProjectId | null>) => {
-			importProject(deps, project)
-		},
+		openProjectFile: (file: ChosenFile) => openProjectFile(deps, file),
+		confirmOverwrite: (pending: PendingImport) => confirmOverwrite(deps, pending),
 		layoutDefaults: <K extends LayoutId>(layout: K) => layoutDefaults(deps, layout),
 	}
 }

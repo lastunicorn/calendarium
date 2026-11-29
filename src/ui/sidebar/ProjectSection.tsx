@@ -1,7 +1,6 @@
 import type { Ref } from 'react'
 
 import type { SaveFailure } from '../../ports/WorkspaceAccess'
-import type { Project, ProjectId } from '../../workspace/Project'
 import { projectFile } from '../../workspace/projectFile'
 import { openProject, type Workspace } from '../../workspace/Workspace'
 import { LayoutIcon } from '../components/icons'
@@ -29,8 +28,8 @@ interface ProjectSectionProps {
 	onNew: () => void
 	/** Shows Documents, or the preview again while Documents shows. */
 	onManage: () => void
-	/** Adds an opened file's project, or replaces the one with its id, and opens it. */
-	onImport: (project: Project<ProjectId | null>) => void
+	/** Tells that a file's project was opened, adding it or replacing the one with its id. */
+	onFileOpened: () => void
 	/** The Manage documents button, for the focus to go to once Documents is gone. */
 	manageRef?: Ref<HTMLButtonElement>
 }
@@ -50,13 +49,13 @@ export function ProjectSection({
 	onRename,
 	onNew,
 	onManage,
-	onImport,
+	onFileOpened,
 	manageRef,
 }: ProjectSectionProps) {
 	const { projectFiles } = usePorts()
 	const project = openProject(workspace)
 	const shown = content === 'preview' ? project : null
-	const fileOpener = useProjectFileOpener(workspace.projects, onImport)
+	const fileOpener = useProjectFileOpener(onFileOpened)
 
 	function handleToolbarNew() {
 		fileOpener.dismiss()

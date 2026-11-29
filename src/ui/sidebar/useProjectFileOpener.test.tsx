@@ -2,14 +2,17 @@ import { act, renderHook } from '@testing-library/react'
 import type { ReactNode } from 'react'
 import { describe, expect, it, vi } from 'vitest'
 
+import { appUseCases } from '../../appUseCases'
 import { defaultLayoutOptions } from '../../layouts'
 import { TEST_ENV } from '../../test/environment'
 import { testPorts } from '../../test/ports'
 import { projectOf, type Project } from '../../workspace/Project'
 import { serializeProject } from '../../workspace/projectDocument'
-import { MAX_PROJECT_FILE_SIZE, projectFile } from '../../workspace/projectFile'
-import { PortsContext } from '../ports'
+import { UseCasesContext } from '../useCases'
 import { useProjectFileOpener } from './useProjectFileOpener'
+
+// The flow's rules (what is imported, when the user is asked, the size limit) are the use case's,
+// tested in `workspace/useCases/openProjectFile.test.ts`; this tests what the hook holds.
 
 const ID = '00000000-0000-4000-8000-000000000001'
 
@@ -28,83 +31,74 @@ function fileOf(project: Project, fileName = 'desk.json'): File {
 	return new File([serializeProject(project, { pretty: true })], fileName)
 }
 
-/** The opener of files into a workspace holding `projects`, with the projects it imported. */
+/** The opener of files into a workspace keeping `projects`, and what it tells once one is opened. */
 function renderOpener(projects: Project[] = []) {
-	const onImport = vi.fn()
-	const kept = Object.fromEntries(projects.map((project) => [project.id, project]))
+	const onOpened = vi.fn()
 	const ports = testPorts()
-	function Ports({ children }: { children: ReactNode }) {
-		return <PortsContext value={ports}>{children}</PortsContext>
+	for (const project of projects) {
+		ports.workspace.kept.set(project.id, serializeProject(project, { pretty: false }))
 	}
-	const { result } = renderHook(() => useProjectFileOpener(kept, onImport), { wrapper: Ports })
-	return { opener: result, onImport }
+	const useCases = appUseCases(ports)
+	function UseCases({ children }: { children: ReactNode }) {
+		return <UseCasesContext value={useCases}>{children}</UseCasesContext>
+	}
+	const { result } = renderHook(() => useProjectFileOpener(onOpened), { wrapper: UseCases })
+	return { opener: result, onOpened, workspace: () => useCases.workspace.current().workspace }
 }
 
 describe('useProjectFileOpener', () => {
-	it('imports the project of a file not kept, telling which settings it ignored', async () => {
-		const { opener, onImport } = renderOpener()
+	it('tells which settings an opened file’s project ignored, and that it was opened', async () => {
+		const { opener, onOpened, workspace } = renderOpener()
 		const saved = JSON.parse(serializeProject(monthly('Desk'), { pretty: false }))
 		saved.options.calendar.year = 'next'
-		const file = new File([JSON.stringify(saved)], 'desk.json')
 
-		await act(() => opener.current.open(file))
-		expect(onImport).toHaveBeenCalledWith(expect.objectContaining({ id: ID, name: 'Desk' }))
+		await act(() => opener.current.open(new File([JSON.stringify(saved)], 'desk.json')))
 		expect(opener.current.notice).toBe(
 			'Opened desk.json; 1 setting was invalid and kept the default: calendar.year.',
 		)
 		expect(opener.current.error).toBe('')
 		expect(opener.current.overwriting).toBeNull()
+		expect(onOpened).toHaveBeenCalledOnce()
+		expect(workspace().open).toBe(ID)
 	})
 
-	it('waits for the user before overwriting a kept project: cancelled, it keeps it; confirmed, it imports it', async () => {
-		const desk = monthly('Desk')
-		const { opener, onImport } = renderOpener([desk])
+	it('holds the project a file would overwrite until the user answers: cancelled, it keeps it; confirmed, it opens the file’s', async () => {
+		const { opener, onOpened, workspace } = renderOpener([monthly('Desk')])
 
 		await act(() => opener.current.open(fileOf(monthly('Office'))))
-		expect(opener.current.overwriting).toBe(desk)
-		expect(onImport).not.toHaveBeenCalled()
+		expect(opener.current.overwriting).toEqual(monthly('Desk'))
 		act(() => opener.current.cancelOverwrite())
 		expect(opener.current.overwriting).toBeNull()
-		expect(onImport).not.toHaveBeenCalled()
+		expect(onOpened).not.toHaveBeenCalled()
+		expect(workspace().projects[ID].name).toBe('Desk')
 
 		await act(() => opener.current.open(fileOf(monthly('Office'))))
 		act(() => opener.current.confirmOverwrite())
 		expect(opener.current.overwriting).toBeNull()
-		expect(onImport).toHaveBeenCalledWith(expect.objectContaining({ id: ID, name: 'Office' }))
+		expect(onOpened).toHaveBeenCalledOnce()
+		expect(workspace().projects[ID].name).toBe('Office')
 	})
 
-	it('reads a file of up to MAX_PROJECT_FILE_SIZE bytes', async () => {
-		const { opener, onImport } = renderOpener()
-		const { text } = projectFile(monthly('Desk'))
-		const padded = text + ' '.repeat(MAX_PROJECT_FILE_SIZE - new Blob([text]).size)
-
-		await act(() => opener.current.open(new File([padded], 'desk.json')))
-		expect(opener.current.error).toBe('')
-		expect(onImport).toHaveBeenCalledWith(expect.objectContaining({ id: ID, name: 'Desk' }))
-	})
-
-	it('refuses a larger file unread', async () => {
-		const { opener, onImport } = renderOpener()
-		const { text } = projectFile(monthly('Desk'))
-		const file = new File([text + ' '.repeat(MAX_PROJECT_FILE_SIZE)], 'desk.json')
-		const read = vi.spyOn(file, 'text')
-
-		await act(() => opener.current.open(file))
-		expect(opener.current.error).toBe(
-			'desk.json is too large to be a calendar document file (over 1 MB).',
-		)
-		expect(read).not.toHaveBeenCalled()
-		expect(onImport).not.toHaveBeenCalled()
-	})
-
-	it('says why a file isn’t a project, importing nothing, until dismissed', async () => {
-		const { opener, onImport } = renderOpener()
+	it('says why a file isn’t a project, telling nothing opened, until dismissed', async () => {
+		const { opener, onOpened } = renderOpener()
 
 		await act(() => opener.current.open(new File(['{"year": 2030}'], 'other.json')))
 		expect(opener.current.error).toBe('other.json is not a calendar document file.')
-		expect(onImport).not.toHaveBeenCalled()
+		expect(onOpened).not.toHaveBeenCalled()
 
 		act(() => opener.current.dismiss())
 		expect(opener.current.error).toBe('')
+	})
+
+	it('forgets the last file’s notice once another file is chosen', async () => {
+		const { opener } = renderOpener()
+		const saved = JSON.parse(serializeProject(monthly('Desk'), { pretty: false }))
+		saved.options.calendar.year = 'next'
+		await act(() => opener.current.open(new File([JSON.stringify(saved)], 'desk.json')))
+		expect(opener.current.notice).not.toBe('')
+
+		await act(() => opener.current.open(new File(['{}'], 'other.json')))
+		expect(opener.current.notice).toBe('')
+		expect(opener.current.error).toBe('other.json is not a calendar document file.')
 	})
 })

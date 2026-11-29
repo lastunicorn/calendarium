@@ -27,9 +27,9 @@ The `Workspace` (`Workspace.ts`; `defaultWorkspace` is empty) holds every projec
 - `updateOptions` by a `Patch`, a deep partial that reaches a nested object's field alone, `applyPatch` in `core/data.ts`, ignored for another layout than the open project's;
 - `resetOptions`, which keeps the id and name;
 - `deleteProject`, which opens the deleted open project's neighbor in `projectList` (`neighborOf`, in `Workspace.ts`), the one its use case gives as the project to choose next;
-- and `importProject`, which adds a project or replaces the one with its id.
+- and `importProject`, which adds a project or replaces the one with its id (a file's, by the `openProjectFile` use case).
 
-Ids, and the `Environment` `createProject` and `resetOptions` take the defaults in, come in the commands, made by their use cases from the ports (`workspace/useCases/`: `createProject`, `resetOptions`, and `importProject`, which gives a project without an id a new one), so the reducer stays pure ([architecture.md](architecture.md#use-cases)).
+Ids, and the `Environment` `createProject` and `resetOptions` take the defaults in, come in the commands, made by their use cases from the ports (`workspace/useCases/`: `createProject`, `resetOptions`, and `openProjectFile`, which gives a file's project without an id a new one), so the reducer stays pure ([architecture.md](architecture.md#use-cases)).
 
 ## Storage
 
@@ -67,7 +67,7 @@ Reading one:
 - the file name (`projectFile`: the project's name in lowercase, whitespace and `\/:*?"<>|` as `-`, or `calendar-<layout>-<year>.json` when it has none);
 - and reading a file (`parseProjectFile(text, fileName)`, an `OpenedProjectFile`, once `ProjectFileAccess.read` has read it, refusing one over `MAX_PROJECT_FILE_SIZE`, 1 MB, unread), a legacy file's project being named after the file, unless the app generated that name.
 
-Files are read and saved through the `ProjectFileAccess` port ([architecture.md](architecture.md#srcports)): `read` the file the user chose, `save` a project's `projectFile` through the browser's download.
+Files are read and saved through the `ProjectFileAccess` port ([architecture.md](architecture.md#srcports)): `read` the file the user chose, by the `openProjectFile` use case, which reads it as a project (`parseProjectFile`) and imports it, asking first through the UI when it would overwrite a kept project ([architecture.md](architecture.md#use-cases)); `save` a project's `projectFile` through the browser's download.
 
 ## Versions
 
