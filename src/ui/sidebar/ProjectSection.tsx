@@ -1,8 +1,8 @@
 import type { Ref } from 'react'
 
+import type { SaveFailure } from '../../ports/WorkspaceAccess'
 import type { Project, ProjectId } from '../../workspace/Project'
 import { projectFile } from '../../workspace/projectFile'
-import type { SaveFailure } from '../../workspace/storage'
 import { openProject, type Workspace } from '../../workspace/Workspace'
 import { LayoutIcon } from '../components/icons'
 import { ReadOnlyField } from '../fields/ReadOnlyField'

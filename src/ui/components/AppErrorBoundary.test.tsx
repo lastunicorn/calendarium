@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { defaultLayoutOptions } from '../../layouts'
 import { TEST_ENV } from '../../test/environment'
-import { testPorts } from '../../test/ports'
+import { testPorts, type TestPorts } from '../../test/ports'
 import type { Project } from '../../workspace/Project'
 import { serializeProject } from '../../workspace/projectDocument'
 import { projectFile } from '../../workspace/projectFile'
@@ -23,11 +23,9 @@ const HOME: Project = {
 	options: defaultLayoutOptions('daily', TEST_ENV),
 }
 
-function store(project: Project) {
-	localStorage.setItem(
-		`calendarium-document:${project.id}`,
-		serializeProject(project, { pretty: false }),
-	)
+/** Keeps `project` in `ports`' workspace, as stored. */
+function store(ports: TestPorts, project: Project) {
+	ports.workspace.kept.set(project.id, serializeProject(project, { pretty: false }))
 }
 
 function Broken(): never {
@@ -85,9 +83,9 @@ describe('AppErrorBoundary', () => {
 	})
 
 	it('lists the stored projects, each saved to a file by its button', () => {
-		store(WORK)
-		store(HOME)
 		const ports = testPorts()
+		store(ports, WORK)
+		store(ports, HOME)
 		renderBroken(vi.fn(), ports)
 		const items = within(screen.getByRole('list')).getAllByRole('listitem')
 		expect(items.map((item) => item.firstChild!.textContent)).toEqual([

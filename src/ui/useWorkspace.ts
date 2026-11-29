@@ -3,8 +3,9 @@ import { useEffect, useReducer, useRef, useState } from 'react'
 import type { Patch } from '../core/data'
 import type { LayoutId, LayoutOptions } from '../layouts'
 import type { Ports } from '../ports'
+import type { SaveFailure } from '../ports/WorkspaceAccess'
 import { newProjectId, type Project, type ProjectId } from '../workspace/Project'
-import { loadWorkspace, saveWorkspace, type SaveFailure } from '../workspace/storage'
+import { loadWorkspace, saveWorkspace } from '../workspace/storage'
 import { workspaceReducer, type WorkspaceAction } from '../workspace/workspaceReducer'
 import { usePorts } from './ports'
 
@@ -15,18 +16,18 @@ export type UpdateLayoutOptions = <K extends LayoutId>(
 ) => void
 
 /** The workspace kept in this browser, in the environment now, migrated projects taking ids from `ids`. */
-function initialWorkspace({ environment, ids }: Ports) {
-	return loadWorkspace(environment.current(), ids)
+function initialWorkspace({ workspace, environment, ids }: Ports) {
+	return loadWorkspace(workspace, environment.current(), ids)
 }
 
 /**
- * The app's single workspace state: loaded from and saved to `localStorage`, with why the last
+ * The app's single workspace state: loaded from and saved through its port, with why the last
  * save wasn't written, `null` when it was. New projects' ids, from the ports, and the environment
  * the defaults are taken in, are made here, so the reducer stays pure.
  */
 export function useWorkspace() {
 	const ports = usePorts()
-	const { environment, ids } = ports
+	const { workspace: kept, environment, ids } = ports
 	const [workspace, dispatch] = useReducer(workspaceReducer, ports, initialWorkspace)
 	// Saved after each change, as what changed since the last save written: the projects loaded
 	// are already stored, and a failed save's changes are written again with the next change.
@@ -35,10 +36,10 @@ export function useWorkspace() {
 
 	useEffect(() => {
 		if (workspace === saved.current) return
-		const outcome = saveWorkspace(saved.current, workspace)
+		const outcome = saveWorkspace(kept, saved.current, workspace)
 		if (outcome.saved) saved.current = workspace
 		setSaveFailure(outcome.saved ? null : outcome.reason)
-	}, [workspace])
+	}, [workspace, kept])
 
 	/**
 	 * Adds a project with its layout's defaults, and opens it unless `open` is false while another

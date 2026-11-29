@@ -33,9 +33,9 @@ Ids, and the `Environment` `createProject` and `resetOptions` take the defaults 
 
 ## Storage
 
-`useWorkspace` holds the workspace and saves it after each change through `storage.ts`, its repository: `loadWorkspace`, and `saveWorkspace(previous, next)`, which writes only what changed.
+`useWorkspace` holds the workspace and saves it after each change through `storage.ts`, its repository: `loadWorkspace(access, env, ids)`, and `saveWorkspace(access, previous, next)`, which writes only what changed. The repository decides what the records say, which to write and which to back up; it keeps them through the `WorkspaceAccess` port ([architecture.md](architecture.md#srcports)), which decides where: a project apart from the others, its backup, the workspace record and the settings of 3 to 5, read only. A write the port refuses stops the save, and its reason, `quota` or `unavailable`, is told to the user; a refused backup leaves the later version's record unwritten.
 
-Storage keeps one key per project, so two tabs editing different projects don't overwrite each other (see [ADR 0002](adr/0002-one-storage-key-per-project.md)):
+The port's browser adapter keeps one `localStorage` key per project, so two tabs editing different projects don't overwrite each other (see [ADR 0002](adr/0002-one-storage-key-per-project.md)):
 
 | Key                                | Holds                                                                                                                      |
 | ---------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |

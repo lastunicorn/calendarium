@@ -31,7 +31,7 @@ It also fails on a read of the environment outside the files allowed to make it,
 | -------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
 | `new Date(`                                              | `core/calendar.ts` (`utcDate`), `ports/EnvironmentAccess.ts`                                                                    |
 | `navigator`                                              | `ports/EnvironmentAccess.ts`                                                                                                    |
-| `localStorage`, `sessionStorage`                         | `ports/browserStorage.ts`, `workspace/storage.ts`                                                                               |
+| `localStorage`, `sessionStorage`                         | `ports/browserStorage.ts`                                                                                                       |
 | `crypto.`                                                | `ports/IdAccess.ts`                                                                                                             |
 | `window.print`, `print()`                                | `ports/PrinterAccess.ts`                                                                                                        |
 | A file's `.text()`, `createObjectURL`, `revokeObjectURL` | `ports/ProjectFileAccess.ts`                                                                                                    |
@@ -79,10 +79,11 @@ What the app needs from outside it: each external resource it reaches, behind a 
 
 | Port                | The need                                                                 | Browser adapter                                                                       |
 | ------------------- | ------------------------------------------------------------------------ | ------------------------------------------------------------------------------------- |
+| `WorkspaceAccess`   | The user's data: the workspace's projects, each apart, and its record    | `BROWSER_WORKSPACE`: a `localStorage` key per project, and one for the record         |
 | `PreferencesAccess` | The viewer's preferences, one object, apart from the user's data         | `BROWSER_PREFERENCES`: `calendarium-preferences`, and the keys of builds before 4.6.0 |
 | `EnvironmentAccess` | What a new calendar starts from: this year, the user's language          | `BROWSER_ENVIRONMENT`: the system clock, `navigator.language`                         |
 | `IdAccess`          | New project ids, unique across tabs, browsers and files                  | `BROWSER_IDS`: random v4 UUIDs, from `crypto.getRandomValues`                         |
 | `ProjectFileAccess` | A project file the user chose, read unless too large; one saved for them | `BROWSER_PROJECT_FILES`: the file input's `File`, a download                          |
 | `PrinterAccess`     | The pages printed, on paper or to a PDF                                  | `BROWSER_PRINTER`: `window.print()`                                                   |
 
-The other resources are read where [the layers test](#the-layers-test) says, until each moves behind its port.
+Every external resource the app reaches is behind one of them, which [the layers test](#the-layers-test) keeps so.

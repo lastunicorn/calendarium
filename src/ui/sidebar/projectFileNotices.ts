@@ -1,5 +1,5 @@
+import type { SaveFailure } from '../../ports/WorkspaceAccess'
 import type { OpenedProjectFile } from '../../workspace/projectFile'
-import type { SaveFailure } from '../../workspace/storage'
 
 /** A project file that was read. */
 export type OpenedFile = Extract<OpenedProjectFile, { ok: true }>

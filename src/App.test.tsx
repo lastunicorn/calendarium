@@ -1,5 +1,5 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import App from './App'
 import { defaultLayoutOptions, LAYOUT_IDS } from './layouts'
@@ -154,6 +154,11 @@ beforeEach(() => {
 	ports = testPorts()
 })
 
+/** Whether anything of the workspace was written. */
+function workspaceWritten(): boolean {
+	return ports.workspace.kept.size > 0 || ports.workspace.record !== null
+}
+
 /** Renders the app on the test's ports. */
 function renderApp() {
 	return render(
@@ -202,7 +207,7 @@ describe('App without a project', () => {
 		expect(manageButton().getAttribute('aria-pressed')).toBe('true')
 		expect(previewShown()).toBe(false)
 		expect(printDisabled()).toBe(true)
-		expect(Object.keys(localStorage)).toEqual([])
+		expect(workspaceWritten()).toBe(false)
 	})
 
 	it('asks for a new project from Documents, the first layout chosen, and creates nothing when cancelled', () => {
@@ -217,7 +222,7 @@ describe('App without a project', () => {
 		fireEvent.click(within(dialog('New document')).getByRole('button', { name: 'Cancel' }))
 		expect(screen.queryByRole('dialog')).toBeNull()
 		expect(documents()).not.toBeNull()
-		expect(Object.keys(localStorage)).toEqual([])
+		expect(workspaceWritten()).toBe(false)
 	})
 
 	it('makes the first project added from Documents current, Documents staying shown', () => {
@@ -525,9 +530,7 @@ describe('App open project file', () => {
 		chooseProjectFile(container, monthlyFile(ID, 'Desk', 2030), 'desk.json')
 		await waitFor(() => expect(projectLabels()).toEqual(['Desk — Monthly']))
 		// Kept under the file's id.
-		await waitFor(() =>
-			expect(localStorage.getItem(`calendarium-document:${ID}`)).not.toBeNull(),
-		)
+		await waitFor(() => expect(ports.workspace.project(ID)).not.toBeNull())
 		expect(container.querySelectorAll('main section')).toHaveLength(12)
 		expect(screen.queryByRole('alert')).toBeNull()
 		expect(screen.queryByRole('dialog')).toBeNull()
@@ -594,7 +597,7 @@ describe('App preferences', () => {
 		fireEvent.keyDown(handle, { key: 'ArrowRight' })
 		const width = handle.getAttribute('aria-valuenow')
 		expect(Number(width)).toBeGreaterThan(320)
-		await waitFor(() => expect(localStorage.getItem('calendarium-workspace')).not.toBeNull())
+		await waitFor(() => expect(ports.workspace.record).not.toBeNull())
 
 		unmount()
 		renderApp()
@@ -607,11 +610,14 @@ describe('App preferences', () => {
 	it('keeps the preferences apart from the workspace', () => {
 		renderEmpty()
 		createProject('', 'yearly')
-		localStorage.clear()
+		const writes = [
+			vi.spyOn(ports.workspace, 'writeProject'),
+			vi.spyOn(ports.workspace, 'writeWorkspaceRecord'),
+		]
 		openSection('Page')
 		expect(ports.preferences.stored).toMatchObject({ openSection: 'page' })
 		// Opening a section changes no project, so nothing of the workspace is written.
-		expect(Object.keys(localStorage)).toEqual([])
+		for (const write of writes) expect(write).not.toHaveBeenCalled()
 	})
 })
 
@@ -621,7 +627,7 @@ describe('App workspace', () => {
 		createProject('Home', 'yearly')
 		createProject('Desk', 'monthly')
 		// Saved by an effect once the project is in the workspace.
-		await waitFor(() => expect(localStorage.getItem('calendarium-workspace')).not.toBeNull())
+		await waitFor(() => expect(ports.workspace.record).not.toBeNull())
 
 		unmount()
 		renderApp()
@@ -633,26 +639,20 @@ describe('App workspace', () => {
 })
 
 describe('App unsaved changes', () => {
-	afterEach(() => {
-		vi.restoreAllMocks()
-	})
-
 	it('says changes aren’t saved while storage is full, until a save is written again', async () => {
 		renderEmpty()
-		const setItem = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
-			throw new DOMException('Full', 'QuotaExceededError')
-		})
+		ports.workspace.refuseWrites('quota')
 		createProject('Home', 'yearly')
 		const alert = await within(projectSection()).findByRole('alert')
 		expect(alert.textContent).toMatch(/storage is full/)
-		expect(localStorage.getItem('calendarium-workspace')).toBeNull()
+		expect(ports.workspace.record).toBeNull()
 
-		setItem.mockRestore()
+		ports.workspace.refuseWrites(null)
 		fireEvent.change(within(projectSection()).getByRole('textbox', { name: 'Name' }), {
 			target: { value: 'Desk' },
 		})
 		await waitFor(() => expect(within(projectSection()).queryByRole('alert')).toBeNull())
 		// The failed save's changes are written with the next one's.
-		expect(localStorage.getItem('calendarium-workspace')).not.toBeNull()
+		expect(ports.workspace.record).not.toBeNull()
 	})
 })

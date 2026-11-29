@@ -27,9 +27,9 @@ function reloadPage() {
 }
 
 /** The stored projects, in `projectList` order; none when even reading them fails. */
-function storedProjects({ environment, ids }: Ports): Project[] {
+function storedProjects({ workspace, environment, ids }: Ports): Project[] {
 	try {
-		return projectList(loadWorkspace(environment.current(), ids))
+		return projectList(loadWorkspace(workspace, environment.current(), ids))
 	} catch {
 		return []
 	}
