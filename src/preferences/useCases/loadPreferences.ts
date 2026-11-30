@@ -1,6 +1,6 @@
-import { asObject, isString, type UntrustedObject } from '../core/validation'
-import type { PreferencesAccess } from '../ports/PreferencesAccess'
-import { parsePreferences, type Preferences, type SectionId } from './Preferences'
+import { asObject, isString, type UntrustedObject } from '../../core/validation'
+import type { Ports } from '../../ports'
+import { parsePreferences, type Preferences, type SectionId } from '../Preferences'
 
 /**
  * The open section's id by the title builds up to 6.0.0 stored in its place. Only 6.0.0's titles:
@@ -24,15 +24,10 @@ function withSectionId(data: UntrustedObject): UntrustedObject {
 }
 
 /**
- * The `Preferences` repository: one object per browser, kept by `access`. Loads it, read field by
+ * Loads the viewer's preferences, one object per browser, kept through their port: read field by
  * field, falling back to the defaults for what isn't stored or can't be read.
  */
-export function loadPreferences(access: PreferencesAccess): Preferences {
-	const data = asObject(access.read())
+export function loadPreferences({ preferences }: Pick<Ports, 'preferences'>): Preferences {
+	const data = asObject(preferences.read())
 	return parsePreferences(data === null ? null : withSectionId(data))
-}
-
-/** Saves the preferences, keeping the fields a later version stored that this one doesn't know. */
-export function savePreferences(access: PreferencesAccess, preferences: Preferences): void {
-	access.write({ ...asObject(access.read()), ...preferences })
 }

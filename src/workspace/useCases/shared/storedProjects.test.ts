@@ -1,15 +1,15 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { defaultLayoutOptions } from '../layouts'
-import type { IdAccess } from '../ports/IdAccess'
-import { BROWSER_WORKSPACE } from '../ports/WorkspaceAccess'
-import { TEST_ENV } from '../test/environment'
-import { memoryWorkspace, sequentialIds, type MemoryWorkspace } from '../test/ports'
-import type { Project } from './Project'
-import { serializeProject } from './projectDocument'
-import { loadWorkspace, saveWorkspace } from './storage'
-import { APP_VERSION, FORMAT_VERSION } from './version'
-import { defaultWorkspace, openProject, projectList, type Workspace } from './Workspace'
+import { defaultLayoutOptions } from '../../../layouts'
+import type { IdAccess } from '../../../ports/IdAccess'
+import { BROWSER_WORKSPACE } from '../../../ports/WorkspaceAccess'
+import { TEST_ENV } from '../../../test/environment'
+import { memoryWorkspace, sequentialIds, type MemoryWorkspace } from '../../../test/ports'
+import type { Project } from '../../Project'
+import { serializeProject } from '../../projectDocument'
+import { APP_VERSION, FORMAT_VERSION } from '../../version'
+import { defaultWorkspace, openProject, projectList, type Workspace } from '../../Workspace'
+import { loadStoredWorkspace, saveWorkspace } from './storedProjects'
 
 /** The `n`th test id, a valid project id that sorts by `n`. */
 function id(n: number): string {
@@ -58,7 +58,7 @@ afterEach(() => {
 	vi.restoreAllMocks()
 })
 
-describe('saveWorkspace and loadWorkspace', () => {
+describe('saveWorkspace and loadStoredWorkspace', () => {
 	it('round-trip the workspace, each project apart and the open one in the workspace record', () => {
 		const workspace = workspaceOf([monthly(1, 'Home'), monthly(2, 'Work')], id(2))
 		saveWorkspace(access, defaultWorkspace(), workspace)
@@ -71,7 +71,7 @@ describe('saveWorkspace and loadWorkspace', () => {
 			app: APP_VERSION,
 			open: id(2),
 		})
-		expect(loadWorkspace(access, TEST_ENV, ids)).toEqual(workspace)
+		expect(loadStoredWorkspace(access, TEST_ENV, ids)).toEqual(workspace)
 	})
 
 	it('write only the projects that changed, and the record only when the open one changed', () => {
@@ -94,7 +94,9 @@ describe('saveWorkspace and loadWorkspace', () => {
 		)
 		expect(writeProject).not.toHaveBeenCalled()
 		expect(writeRecord).toHaveBeenCalledOnce()
-		expect(loadWorkspace(access, TEST_ENV, ids)).toEqual(workspaceOf([home, renamed], id(2)))
+		expect(loadStoredWorkspace(access, TEST_ENV, ids)).toEqual(
+			workspaceOf([home, renamed], id(2)),
+		)
 	})
 
 	it('remove a deleted project', () => {
@@ -102,7 +104,9 @@ describe('saveWorkspace and loadWorkspace', () => {
 		saveWorkspace(access, defaultWorkspace(), before)
 		saveWorkspace(access, before, workspaceOf([monthly(1, 'Home')], id(1)))
 		expect(access.kept.has(id(2))).toBe(false)
-		expect(projectList(loadWorkspace(access, TEST_ENV, ids)).map((p) => p.id)).toEqual([id(1)])
+		expect(projectList(loadStoredWorkspace(access, TEST_ENV, ids)).map((p) => p.id)).toEqual([
+			id(1),
+		])
 	})
 
 	it('back up a record a later version wrote before overwriting it', () => {
@@ -172,20 +176,20 @@ describe('saveWorkspace outcome', () => {
 		saveWorkspace(access, defaultWorkspace(), workspace)
 		access.refuseWrites(null)
 		expect(saveWorkspace(access, defaultWorkspace(), workspace)).toEqual({ saved: true })
-		expect(loadWorkspace(access, TEST_ENV, ids)).toEqual(workspace)
+		expect(loadStoredWorkspace(access, TEST_ENV, ids)).toEqual(workspace)
 	})
 })
 
-describe('loadWorkspace', () => {
+describe('loadStoredWorkspace', () => {
 	it('gives an empty workspace without any data, and writes nothing', () => {
 		const writes = spyOnWrites(access)
-		expect(loadWorkspace(access, TEST_ENV, ids)).toEqual(defaultWorkspace())
+		expect(loadStoredWorkspace(access, TEST_ENV, ids)).toEqual(defaultWorkspace())
 		for (const write of writes) expect(write).not.toHaveBeenCalled()
 	})
 
 	it('gives an empty workspace when the browser’s storage can’t be read', () => {
 		vi.stubGlobal('localStorage', undefined)
-		expect(loadWorkspace(BROWSER_WORKSPACE, TEST_ENV, ids)).toEqual(defaultWorkspace())
+		expect(loadStoredWorkspace(BROWSER_WORKSPACE, TEST_ENV, ids)).toEqual(defaultWorkspace())
 	})
 
 	it('skips the records it can’t read, leaving them as they are', () => {
@@ -204,7 +208,7 @@ describe('loadWorkspace', () => {
 		for (const [projectId, text] of Object.entries(others)) access.kept.set(projectId, text)
 
 		const writes = spyOnWrites(access)
-		expect(projectList(loadWorkspace(access, TEST_ENV, ids)).map((p) => p.name)).toEqual([
+		expect(projectList(loadStoredWorkspace(access, TEST_ENV, ids)).map((p) => p.name)).toEqual([
 			'Home',
 		])
 		for (const write of writes) expect(write).not.toHaveBeenCalled()
@@ -217,7 +221,7 @@ describe('loadWorkspace', () => {
 		const text = serializeProject(monthly(9, 'Home'), { pretty: false })
 		access.kept.set(id(1), text)
 		access.kept.set(id(2), text.replace(`"${id(9)}"`, 'null'))
-		expect(projectList(loadWorkspace(access, TEST_ENV, ids)).map((p) => p.id)).toEqual([
+		expect(projectList(loadStoredWorkspace(access, TEST_ENV, ids)).map((p) => p.id)).toEqual([
 			id(1),
 			id(2),
 		])
@@ -231,14 +235,14 @@ describe('loadWorkspace', () => {
 		)
 		for (const open of [id(9), null, 'toString']) {
 			access.record = JSON.stringify({ version: 6, open })
-			expect(loadWorkspace(access, TEST_ENV, ids).open).toBe(id(2))
+			expect(loadStoredWorkspace(access, TEST_ENV, ids).open).toBe(id(2))
 		}
 		access.record = null
-		expect(loadWorkspace(access, TEST_ENV, ids).open).toBe(id(2))
+		expect(loadStoredWorkspace(access, TEST_ENV, ids).open).toBe(id(2))
 	})
 })
 
-describe('loadWorkspace of 5.x data', () => {
+describe('loadStoredWorkspace of 5.x data', () => {
 	const defaults = (layout: 'yearly' | 'monthly' | 'weekly' | 'daily') =>
 		defaultLayoutOptions(layout, TEST_ENV)
 
@@ -264,7 +268,7 @@ describe('loadWorkspace of 5.x data', () => {
 			'day-per-page': { dayPageLines: 'ruled', year: 2030 },
 		})
 		access.legacy = JSON.stringify(data)
-		const workspace = loadWorkspace(access, TEST_ENV, ids)
+		const workspace = loadStoredWorkspace(access, TEST_ENV, ids)
 		const projects = projectList(workspace)
 		expect(projects.map((p) => p.layout).toSorted()).toEqual(['daily', 'monthly', 'weekly'])
 		for (const project of projects) expect(project.name).toBe('')
@@ -284,7 +288,7 @@ describe('loadWorkspace of 5.x data', () => {
 			legacyData('year-per-page', { 'day-per-page': { firstHour: 5 } }),
 		)
 		access.legacy = text
-		const workspace = loadWorkspace(access, TEST_ENV, ids)
+		const workspace = loadStoredWorkspace(access, TEST_ENV, ids)
 		expect(access.legacy).toBe(text)
 		expect(JSON.parse(access.record!)).toMatchObject({ open: workspace.open })
 		for (const project of Object.values(workspace.projects)) {
@@ -296,16 +300,16 @@ describe('loadWorkspace of 5.x data', () => {
 		access.legacy = JSON.stringify(
 			legacyData('day-per-page', { 'year-per-page': { title: 'Wall' } }),
 		)
-		const first = loadWorkspace(access, TEST_ENV, ids)
+		const first = loadStoredWorkspace(access, TEST_ENV, ids)
 		expect(Object.keys(first.projects)).toHaveLength(2)
 		const writes = spyOnWrites(access)
-		expect(loadWorkspace(access, TEST_ENV, ids)).toEqual(first)
+		expect(loadStoredWorkspace(access, TEST_ENV, ids)).toEqual(first)
 		for (const write of writes) expect(write).not.toHaveBeenCalled()
 	})
 
 	it('makes a project of the shown layout even when it stored no options', () => {
 		access.legacy = JSON.stringify({ version: 4, layout: 'month-per-page', layouts: {} })
-		const workspace = loadWorkspace(access, TEST_ENV, ids)
+		const workspace = loadStoredWorkspace(access, TEST_ENV, ids)
 		expect(openProject(workspace)?.options).toEqual(defaults('monthly'))
 		expect(projectList(workspace)).toHaveLength(1)
 	})
@@ -318,7 +322,7 @@ describe('loadWorkspace of 5.x data', () => {
 		]) {
 			access.legacy = text
 			const writes = spyOnWrites(access)
-			expect(loadWorkspace(access, TEST_ENV, ids)).toEqual(defaultWorkspace())
+			expect(loadStoredWorkspace(access, TEST_ENV, ids)).toEqual(defaultWorkspace())
 			for (const write of writes) expect(write).not.toHaveBeenCalled()
 			vi.restoreAllMocks()
 		}
@@ -327,6 +331,6 @@ describe('loadWorkspace of 5.x data', () => {
 	it('is not migrated once the workspace record exists', () => {
 		access.legacy = JSON.stringify(legacyData('year-per-page'))
 		access.record = JSON.stringify({ version: 6, open: null })
-		expect(loadWorkspace(access, TEST_ENV, ids)).toEqual(defaultWorkspace())
+		expect(loadStoredWorkspace(access, TEST_ENV, ids)).toEqual(defaultWorkspace())
 	})
 })

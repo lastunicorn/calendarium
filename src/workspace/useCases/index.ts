@@ -27,6 +27,7 @@ export {
 	type WorkspaceStore,
 } from './shared/workspaceStore'
 export type { CreateProjectInput } from './createProject'
+export { loadWorkspace } from './loadWorkspace'
 export type {
 	ChosenFile,
 	OpenedProjectFileOutcome,

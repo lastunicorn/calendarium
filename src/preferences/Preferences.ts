@@ -3,7 +3,8 @@ import { DEFAULT_ZOOM, isPreviewZoom, type PreviewZoom } from './zoom'
 
 /**
  * How the app looks and behaves for the viewer, apart from any calendar: never printed, never in a
- * project file, and kept apart from the workspace. Loaded and saved by `storage.ts`.
+ * project file, and kept apart from the workspace. Loaded and saved by its use cases
+ * (`useCases/loadPreferences.ts`, `savePreferences.ts`).
  */
 export interface Preferences {
 	/** The sidebar's width in px, as last dragged; the sidebar keeps it within the window. */

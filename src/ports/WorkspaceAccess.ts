@@ -20,8 +20,8 @@ export interface StoredProject {
 
 /**
  * The user's data kept in this browser: the workspace's projects, serialized, and its record
- * (`{ version, app, open }`), as the workspace repository (`workspace/storage.ts`) reads and writes
- * them; where and under which keys is the adapter's. Synchronous; never throws: what can't be read
+ * (`{ version, app, open }`), as the workspace's use cases read and write them
+ * (`workspace/useCases/shared/storedProjects.ts`); where and under which keys is the adapter's. Synchronous; never throws: what can't be read
  * reads as missing, and a write that fails says why.
  */
 export interface WorkspaceAccess {

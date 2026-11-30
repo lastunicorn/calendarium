@@ -40,13 +40,13 @@ Each layout is one unit, like a plugin of the host (everything outside the layou
 
 It keeps the use cases between the UI and the rest ([Use cases](#use-cases)), each rule first shown failing on an example import, then checked on every file, tests and their helpers in `src/test/` exempt:
 
-| Imports from `ports/`           | Who                                                                                                           |
-| ------------------------------- | ------------------------------------------------------------------------------------------------------------- |
-| Anything, the adapters included | `ports/` itself, and the files above the layers (`main.tsx`, the composition root, `appUseCases.ts`)          |
-| Types only                      | The use cases (`<context>/useCases/`) and the repositories (`workspace/storage.ts`, `preferences/storage.ts`) |
-| Nothing                         | Everything else: `layouts/`, the rest of `workspace/` and `preferences/`, `ui/` (a layout's `ui/` included)   |
+| Imports from `ports/`           | Who                                                                                                         |
+| ------------------------------- | ----------------------------------------------------------------------------------------------------------- |
+| Anything, the adapters included | `ports/` itself, and the files above the layers (`main.tsx`, the composition root, `appUseCases.ts`)        |
+| Types only                      | The use cases (`<context>/useCases/`, their shared steps included)                                          |
+| Nothing                         | Everything else: `layouts/`, the rest of `workspace/` and `preferences/`, `ui/` (a layout's `ui/` included) |
 
-- `ui/` imports no value from what only the use cases call: the repositories, the file formats (`workspace/projectFile`, `projectDocument`, `legacy`, `migrations`) and `workspaceReducer`, whose value only the workspace store imports, as it alone applies the commands.
+- `ui/` imports no value of a use cases' folder, the use cases coming bound from its context, nor of what only they call: the file formats (`workspace/projectFile`, `projectDocument`, `legacy`, `migrations`) and `workspaceReducer`, whose value only the workspace store imports, as it alone applies the commands.
 - A use case imports no other, its context's entry point included, but for its types; the shared steps (`useCases/shared/`) import no use case; the entry points (`useCases/index.ts`), which bind them, import them all.
 
 It also fails on a read of the environment outside the files allowed to make it, looked for in code, not in comments or strings, tests and their helpers in `src/test/` exempt:

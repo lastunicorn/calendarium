@@ -4,7 +4,7 @@ import type { Project, ProjectId } from './Project'
  * The workspace: every project kept in this browser, and the one open. The aggregate root of the
  * settings: changed only by `workspaceReducer`'s commands, which keep every project's options
  * normalized and which the workspace store applies (`useCases/shared/workspaceStore.ts`), and
- * loaded and saved by `storage.ts`, its repository.
+ * loaded and saved through the use cases' shared steps (`useCases/shared/storedProjects.ts`).
  */
 export interface Workspace {
 	/** Every project kept in this browser, by id. */

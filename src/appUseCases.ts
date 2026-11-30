@@ -1,8 +1,7 @@
 import type { Ports } from './ports'
 import { bindPreferencesUseCases } from './preferences/useCases'
 import type { AppUseCases } from './ui/useCases'
-import { loadWorkspace } from './workspace/storage'
-import { bindWorkspaceUseCases, workspaceStore } from './workspace/useCases'
+import { bindWorkspaceUseCases, loadWorkspace, workspaceStore } from './workspace/useCases'
 
 /**
  * The app's use cases, bound to `ports`: the composition root's wiring. Loads the workspace once
@@ -11,12 +10,7 @@ import { bindWorkspaceUseCases, workspaceStore } from './workspace/useCases'
  * to the printer.
  */
 export function appUseCases(ports: Ports): AppUseCases {
-	const { workspace: access, environment, ids } = ports
-	const store = workspaceStore(
-		access,
-		loadWorkspace(access, environment.current(), ids),
-		queueMicrotask,
-	)
+	const store = workspaceStore(ports.workspace, loadWorkspace(ports), queueMicrotask)
 	return {
 		workspace: bindWorkspaceUseCases(store, ports),
 		preferences: bindPreferencesUseCases(ports),

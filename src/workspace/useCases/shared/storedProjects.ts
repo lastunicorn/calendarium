@@ -1,25 +1,25 @@
-import type { Environment } from '../core/environment'
-import { asObject } from '../core/validation'
+import type { Environment } from '../../../core/environment'
+import { asObject } from '../../../core/validation'
 import {
 	hasDefaultOptions,
 	LAYOUT_IDS,
 	layoutSpec,
 	type AnyLayoutOptions,
 	type LayoutId,
-} from '../layouts'
-import { parseOptions } from '../layouts/LayoutSpec'
-import type { IdAccess } from '../ports/IdAccess'
-import type { SaveFailure, WorkspaceAccess } from '../ports/WorkspaceAccess'
-import { legacyWorkspace } from './legacy'
-import { isFromLaterVersion } from './migrations'
-import { isProjectId, projectOf, type Project, type ProjectId } from './Project'
-import { parseProjectDocument, serializeProject } from './projectDocument'
-import { APP_VERSION, FORMAT_VERSION } from './version'
-import { projectList, type Workspace } from './Workspace'
+} from '../../../layouts'
+import { parseOptions } from '../../../layouts/LayoutSpec'
+import type { IdAccess } from '../../../ports/IdAccess'
+import type { SaveFailure, WorkspaceAccess } from '../../../ports/WorkspaceAccess'
+import { legacyWorkspace } from '../../legacy'
+import { isFromLaterVersion } from '../../migrations'
+import { isProjectId, projectOf, type Project, type ProjectId } from '../../Project'
+import { parseProjectDocument, serializeProject } from '../../projectDocument'
+import { APP_VERSION, FORMAT_VERSION } from '../../version'
+import { projectList, type Workspace } from '../../Workspace'
 
-// The `Workspace` repository: what the workspace's records say, kept through `WorkspaceAccess`,
-// which decides where. Each project is its own record, so two tabs editing different projects
-// don't overwrite each other.
+// The workspace as stored, the steps the use cases share to load and save it: what its records say
+// and which to write, kept through `WorkspaceAccess`, which decides where. Each project is its own
+// record, so two tabs editing different projects don't overwrite each other.
 
 /** The JSON in `text`; `null` when there is none, or it isn't JSON. */
 function parsedJson(text: string | null): unknown {
@@ -120,12 +120,16 @@ function migrateLegacy(access: WorkspaceAccess, env: Environment, ids: IdAccess)
 }
 
 /**
- * Loads the workspace: every stored project, and the open one from the workspace record, else the
+ * Loads the stored workspace: every stored project, and the open one from the workspace record, else the
  * first listed, the fields a project lacks taking their defaults in `env`. The first time, when
  * there is no workspace record, the data of 3 to 5 is migrated (`migrateLegacy`), the one load
  * that writes, its projects' ids from `ids`. Storage that can't be read gives an empty workspace.
  */
-export function loadWorkspace(access: WorkspaceAccess, env: Environment, ids: IdAccess): Workspace {
+export function loadStoredWorkspace(
+	access: WorkspaceAccess,
+	env: Environment,
+	ids: IdAccess,
+): Workspace {
 	if (access.workspaceRecord() === null) {
 		const migrated = migrateLegacy(access, env, ids)
 		if (migrated !== null) return migrated

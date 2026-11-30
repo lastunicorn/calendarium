@@ -1,7 +1,7 @@
 import type { Ports } from '../../ports'
 import type { Project } from '../Project'
-import { loadWorkspace } from '../storage'
 import { projectList } from '../Workspace'
+import { loadStoredWorkspace } from './shared/storedProjects'
 
 /**
  * The projects stored in this browser, in the order Documents lists them, for an error page to
@@ -14,7 +14,7 @@ export function listStoredProjects({
 	ids,
 }: Pick<Ports, 'workspace' | 'environment' | 'ids'>): Project[] {
 	try {
-		return projectList(loadWorkspace(workspace, environment.current(), ids))
+		return projectList(loadStoredWorkspace(workspace, environment.current(), ids))
 	} catch {
 		return []
 	}

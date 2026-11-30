@@ -1,7 +1,7 @@
 import type { SaveFailure, WorkspaceAccess } from '../../../ports/WorkspaceAccess'
-import { saveWorkspace } from '../../storage'
 import type { Workspace } from '../../Workspace'
 import { workspaceReducer, type WorkspaceAction } from '../../workspaceReducer'
+import { saveWorkspace } from './storedProjects'
 
 /** Why a save of the workspace wasn't written: storage full (`quota`), or refused (`unavailable`). */
 export type { SaveFailure }
