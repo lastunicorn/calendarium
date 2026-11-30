@@ -1,10 +1,17 @@
 import { createContext, useContext } from 'react'
 
+import type { PreferencesUseCases } from '../preferences/useCases'
 import type { WorkspaceUseCases } from '../workspace/useCases'
 
 /** What the app does, each context's use cases bound to the ports by the composition root. */
 export interface AppUseCases {
 	workspace: WorkspaceUseCases
+	preferences: PreferencesUseCases
+	/**
+	 * Prints the pages as they are drawn, on paper or to a PDF: the UI's own output, bound to the
+	 * printer with no use case of its own (ADR 0016, A3).
+	 */
+	print: () => void
 }
 
 /**

@@ -145,8 +145,8 @@ export interface TestPorts extends Ports {
 }
 
 /**
- * Fresh test ports, for a test to give the app (`PortsContext`, and the use cases bound to them,
- * `appUseCases`, to `UseCasesContext`) and read back.
+ * Fresh test ports, for a test to bind the app's use cases to (`appUseCases`, given to
+ * `UseCasesContext`) and read back.
  */
 export function testPorts(): TestPorts {
 	return {

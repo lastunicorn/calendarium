@@ -20,7 +20,12 @@ import type { WorkspaceStore } from './shared/workspaceStore'
 // The workspace's use cases, behind this one entry point: the composition root makes the store and
 // binds them to it and the ports, and the UI calls them bound, never reaching a port.
 
-export { workspaceStore, type WorkspaceState, type WorkspaceStore } from './shared/workspaceStore'
+export {
+	workspaceStore,
+	type SaveFailure,
+	type WorkspaceState,
+	type WorkspaceStore,
+} from './shared/workspaceStore'
 export type { CreateProjectInput } from './createProject'
 export type {
 	ChosenFile,

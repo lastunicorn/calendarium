@@ -14,7 +14,6 @@ import { TEST_ENV } from '../../test/environment'
 import { testPorts } from '../../test/ports'
 import type { Project } from '../../workspace/Project'
 import { defaultWorkspace, type Workspace } from '../../workspace/Workspace'
-import { PortsContext } from '../ports'
 import { UseCasesContext } from '../useCases'
 import { WorkspaceForm } from './WorkspaceForm'
 
@@ -50,23 +49,20 @@ type FormProps = Omit<ComponentProps<typeof WorkspaceForm>, 'openSection' | 'onT
  */
 function Form(props: FormProps) {
 	const [preferences, setPreferences] = useState(defaultPreferences)
-	const [ports] = useState(testPorts)
-	const [useCases] = useState(() => appUseCases(ports))
+	const [useCases] = useState(() => appUseCases(testPorts()))
 
 	function handleToggleSection(id: SectionId) {
 		setPreferences((current) => withSectionToggled(current, id))
 	}
 
 	return (
-		<PortsContext value={ports}>
-			<UseCasesContext value={useCases}>
-				<WorkspaceForm
-					{...props}
-					openSection={preferences.openSection}
-					onToggleSection={handleToggleSection}
-				/>
-			</UseCasesContext>
-		</PortsContext>
+		<UseCasesContext value={useCases}>
+			<WorkspaceForm
+				{...props}
+				openSection={preferences.openSection}
+				onToggleSection={handleToggleSection}
+			/>
+		</UseCasesContext>
 	)
 }
 

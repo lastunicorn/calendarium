@@ -9,7 +9,7 @@ import {
 
 import { IconButton } from '../components/IconButton'
 import { DocumentsIcon, NewIcon, OpenIcon, PrintIcon, SaveIcon } from '../components/icons'
-import { usePorts } from '../ports'
+import { useUseCases } from '../useCases'
 import styles from './ProjectToolbar.module.css'
 
 /** The label of the action button `target` is in, or empty outside a button. */
@@ -49,7 +49,7 @@ export function ProjectToolbar({
 	onSave,
 	manageRef,
 }: ProjectToolbarProps) {
-	const { printer } = usePorts()
+	const useCases = useUseCases()
 	const fileInput = useRef<HTMLInputElement>(null)
 	const [hint, setHint] = useState('')
 
@@ -78,7 +78,7 @@ export function ProjectToolbar({
 	}
 
 	function handlePrintClick() {
-		printer.print()
+		useCases.print()
 	}
 
 	return (

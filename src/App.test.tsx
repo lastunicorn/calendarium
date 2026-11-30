@@ -7,7 +7,6 @@ import { defaultLayoutOptions, LAYOUT_IDS } from './layouts'
 import { TEST_ENV } from './test/environment'
 import { testPorts, type TestPorts } from './test/ports'
 import { LAYOUT_VIEWS } from './ui/layouts/registry'
-import { PortsContext } from './ui/ports'
 import { UseCasesContext } from './ui/useCases'
 import { LEGACY_FILE_FORMAT } from './workspace/legacy'
 import type { Project } from './workspace/Project'
@@ -167,11 +166,9 @@ function workspaceWritten(): boolean {
  */
 function renderApp() {
 	return render(
-		<PortsContext value={ports}>
-			<UseCasesContext value={appUseCases(ports)}>
-				<App />
-			</UseCasesContext>
-		</PortsContext>,
+		<UseCasesContext value={appUseCases(ports)}>
+			<App />
+		</UseCasesContext>,
 	)
 }
 

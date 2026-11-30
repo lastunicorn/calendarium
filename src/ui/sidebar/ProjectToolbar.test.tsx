@@ -1,15 +1,16 @@
 import { fireEvent, render, screen } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 
+import { appUseCases } from '../../appUseCases'
 import { testPorts, type TestPorts } from '../../test/ports'
-import { PortsContext } from '../ports'
+import { UseCasesContext } from '../useCases'
 import { ProjectToolbar } from './ProjectToolbar'
 
 function noop() {}
 
 /**
- * The toolbar, of an open project's preview unless `showsProject` is false, on `ports`, passing on
- * the files chosen to `onOpenFile`.
+ * The toolbar, of an open project's preview unless `showsProject` is false, with the use cases
+ * bound to `ports`, passing on the files chosen to `onOpenFile`.
  */
 function renderToolbar(
 	onOpenFile: (file: File) => void = noop,
@@ -19,7 +20,7 @@ function renderToolbar(
 	}: { showsProject?: boolean; ports?: TestPorts } = {},
 ) {
 	const { container } = render(
-		<PortsContext value={ports}>
+		<UseCasesContext value={appUseCases(ports)}>
 			<ProjectToolbar
 				showsProject={showsProject}
 				managing={false}
@@ -28,7 +29,7 @@ function renderToolbar(
 				onOpenFile={onOpenFile}
 				onSave={noop}
 			/>
-		</PortsContext>,
+		</UseCasesContext>,
 	)
 	return container.querySelector<HTMLInputElement>('input[type="file"]')!
 }

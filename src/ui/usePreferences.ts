@@ -1,22 +1,24 @@
 import { useEffect, useRef, useState } from 'react'
 
 import { withSectionToggled, type SectionId, type Theme } from '../preferences/Preferences'
-import { loadPreferences, savePreferences } from '../preferences/storage'
 import type { PreviewZoom } from '../preferences/zoom'
-import { usePorts } from './ports'
+import { useUseCases } from './useCases'
 
-/** The viewer's preferences: loaded from and saved through their port, apart from the workspace. */
+/**
+ * The viewer's preferences, held here as presentation state: loaded and saved through their use
+ * cases, apart from the workspace.
+ */
 export function usePreferences() {
-	const { preferences: kept } = usePorts()
-	const [preferences, setPreferences] = useState(() => loadPreferences(kept))
+	const { preferences: useCases } = useUseCases()
+	const [preferences, setPreferences] = useState(useCases.loadPreferences)
 	// Saved only after a change, so merely opening the app writes nothing.
 	const saved = useRef(preferences)
 
 	useEffect(() => {
 		if (preferences === saved.current) return
 		saved.current = preferences
-		savePreferences(kept, preferences)
-	}, [preferences, kept])
+		useCases.savePreferences(preferences)
+	}, [preferences, useCases])
 
 	function resizeSidebar(sidebarWidth: number) {
 		setPreferences((current) => ({ ...current, sidebarWidth }))

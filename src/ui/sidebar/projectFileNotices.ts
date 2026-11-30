@@ -1,5 +1,8 @@
-import type { SaveFailure } from '../../ports/WorkspaceAccess'
-import type { OpenedProjectFileOutcome, RejectedProjectFileOutcome } from '../../workspace/useCases'
+import type {
+	OpenedProjectFileOutcome,
+	RejectedProjectFileOutcome,
+	SaveFailure,
+} from '../../workspace/useCases'
 
 /**
  * What to tell the user about an opened project file made by a newer version, or with invalid fields;

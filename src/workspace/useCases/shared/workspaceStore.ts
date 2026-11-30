@@ -3,6 +3,9 @@ import { saveWorkspace } from '../../storage'
 import type { Workspace } from '../../Workspace'
 import { workspaceReducer, type WorkspaceAction } from '../../workspaceReducer'
 
+/** Why a save of the workspace wasn't written: storage full (`quota`), or refused (`unavailable`). */
+export type { SaveFailure }
+
 /** The workspace kept in memory between actions, and why its last save wasn't written. */
 export interface WorkspaceState {
 	workspace: Workspace
