@@ -66,11 +66,13 @@ export async function clippedPages(page: Page): Promise<number[]> {
 
 /**
  * Opens a project of `layout` with `options` as a user would, from a project file picked on a
- * fresh page, cancelling the New document dialog builds before 6.0.0's release opened by itself. The file is tagged as written
- * by 6.0.0, the first version of the project format, so later versions read it through their
- * migrations; options it leaves out take their defaults. The main area and the dialog are found by
- * their role alone, not their names, so the visual comparison can run this against an older
- * build's labels (the empty preview a fresh page showed before Documents).
+ * fresh page, cancelling the New document dialog builds before 6.0.0's release opened by itself.
+ * The file is tagged as written by 6.0.0, the first version of the project format, so later
+ * versions read it through their migrations; options it leaves out take their defaults. The main
+ * area and the dialog are found by their role alone, not their names, so the visual comparison can
+ * run this against an older build's labels (the empty preview a fresh page showed before
+ * Documents). It returns once the first page shows, maybe before its content is drawn
+ * (`content-visibility: auto`, on screen): read what a page shows with a retrying assertion.
  */
 export async function openProjectFile(page: Page, layout: string, options: object) {
 	await page.goto('/')

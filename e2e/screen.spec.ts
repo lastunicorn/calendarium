@@ -87,10 +87,16 @@ for (const { locale, firstDay } of [
 			calendar: { year: YEAR, locale, weekStart: 'auto' },
 			content: { weekdayFormat: 'short' },
 		})
-		// The grid's weekday names, in capitals, after the mini month's initials.
-		const text = await page.locator('main section').first().innerText()
-		const weekdays = text.match(/\b(Mon|Tue|Wed|Thu|Fri|Sat|Sun)\b/gi)
-		expect(weekdays?.[0]).toBe(firstDay.toUpperCase())
+		// The grid's weekday names, in capitals, after the mini month's initials. Read again until
+		// the page is drawn: it shows before its content is (`content-visibility: auto`), its
+		// `innerText` empty until then.
+		const sheet = page.locator('main section').first()
+		await expect
+			.poll(
+				async () =>
+					(await sheet.innerText()).match(/\b(Mon|Tue|Wed|Thu|Fri|Sat|Sun)\b/i)?.[0],
+			)
+			.toBe(firstDay.toUpperCase())
 	})
 }
 
