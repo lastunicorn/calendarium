@@ -6,8 +6,8 @@ import { LAYOUT_IDS } from './layouts'
 // `core/` (generic: calendar, languages, paper) ← `ports/` (what the app needs from outside it) ←
 // `layouts/` (each layout's options, rules and pages) ← `workspace/` (the saved settings) ←
 // `preferences/` (the viewer's own) ← `ui/`. Only `ui/` may use React. A layout's UI, in
-// `layouts/<layout-id>/ui/`, is in `ui/`. Above `ports/`, only `ui/` and the files above the layers
-// (`main.tsx`) may import a port's adapters; the others import its types only.
+// `layouts/<layout-id>/ui/`, is in `ui/`. Above `ports/`, only the files above the layers
+// (`main.tsx`, the composition root) may import a port's adapters; the others import its types only.
 const LAYERS = ['core', 'ports', 'layouts', 'workspace', 'preferences', 'ui'] as const
 
 // Each layout is one unit, like a plugin of the host (everything outside the layouts' folders):
@@ -187,15 +187,162 @@ describe('layers', () => {
 		expect(violations(rule)).toEqual([])
 	})
 
-	it('imports a port only for its types above ports/, outside ui/', () => {
+	it('imports a port only for its types above ports/, but in the files above the layers', () => {
 		const rule = ({ file, target, typeOnly }: Import) => {
 			if (isTest(file) || typeOnly || target === null || !target.startsWith('ports/')) {
 				return false
 			}
-			const layer = layerOf(file)
-			return layer > LAYERS.indexOf('ports') && LAYERS[layer] !== 'ui'
+			return layerOf(file) > LAYERS.indexOf('ports')
 		}
 		expect(violations(rule)).toEqual([])
+	})
+})
+
+// The use cases (`<context>/useCases/`, ADR 0016) stand between the UI and the rest: only they, and
+// the repositories, use cases in all but their folder, reach the ports; the UI reaches them, never a
+// port, a repository, a file format or the reducer; and each use case is a unit of its own, what
+// several share in `useCases/shared/`. Tests, and their helpers in `test/`, are exempt.
+
+/** The repositories, which load and save through the ports, outside a use cases' folder. */
+const REPOSITORIES = ['workspace/storage.ts', 'preferences/storage.ts']
+
+/**
+ * The modules only the use cases call, as paths from `src/` without extension: the repositories,
+ * the file formats and the reducer.
+ */
+const USE_CASES_ONLY = [
+	'workspace/storage',
+	'preferences/storage',
+	'workspace/projectFile',
+	'workspace/projectDocument',
+	'workspace/legacy',
+	'workspace/migrations',
+	'workspace/workspaceReducer',
+]
+
+/** The one module applying the reducer's commands: the workspace's store. */
+const STORE = 'workspace/useCases/shared/workspaceStore.ts'
+
+/** Whether a path from `src/` is in a use cases' folder (`workspace/useCases/createProject`). */
+function inUseCases(path: string): boolean {
+	return /^[^/]+\/useCases\//.test(path)
+}
+
+/** Whether a path from `src/` is a module the use cases share (`workspace/useCases/shared/…`). */
+function isSharedStep(path: string): boolean {
+	return /^[^/]+\/useCases\/shared\//.test(path)
+}
+
+/** Whether a path from `src/` is a use cases' folder's entry point, which binds them all. */
+function isUseCasesEntryPoint(path: string): boolean {
+	return /^[^/]+\/useCases\/index(\.ts)?$/.test(path)
+}
+
+/** `ui/` (a layout's `ui/` included) importing from `ports/`, even a type. */
+function uiImportsPort({ file, target }: Import): boolean {
+	return !isTest(file) && LAYERS[layerOf(file)] === 'ui' && target?.startsWith('ports/') === true
+}
+
+/** `ports/` imported by anything but itself, the use cases, the repositories and the files above the layers. */
+function portImportedOutsideUseCases({ file, target }: Import): boolean {
+	if (isTest(file) || target === null || !target.startsWith('ports/')) return false
+	const allowed =
+		file.startsWith('ports/') ||
+		inUseCases(file) ||
+		REPOSITORIES.includes(file) ||
+		layerOf(file) === -1
+	return !allowed
+}
+
+/** `ui/` importing a value only the use cases call: a repository's, a file format's or the reducer's. */
+function uiBypassesUseCases({ file, target, typeOnly }: Import): boolean {
+	if (isTest(file) || typeOnly || target === null) return false
+	return LAYERS[layerOf(file)] === 'ui' && USE_CASES_ONLY.includes(target)
+}
+
+/** The reducer's value imported by anything but the store, which alone applies its commands. */
+function reducerOutsideStore({ file, target, typeOnly }: Import): boolean {
+	return !isTest(file) && !typeOnly && target === 'workspace/workspaceReducer' && file !== STORE
+}
+
+/**
+ * A use case importing another (its context's entry point included), but for its types; or a
+ * shared step importing a use case at all. The entry points bind them all, so may import them.
+ */
+function useCaseImportsUseCase({ file, target, typeOnly }: Import): boolean {
+	if (isTest(file) || target === null || !inUseCases(file) || !inUseCases(target)) return false
+	if (isUseCasesEntryPoint(file) || isSharedStep(target)) return false
+	return isSharedStep(file) || !typeOnly
+}
+
+/** An import of `specifier` by `file`, as the rules see it, for their examples. */
+function importOf(file: string, specifier: string, typeOnly = false): Import {
+	return { file, specifier, target: resolve(file, specifier), typeOnly }
+}
+
+describe('use cases', () => {
+	it('are what ui/ reaches, never a port, even for a type', () => {
+		expect(uiImportsPort(importOf('ui/sidebar/ProjectToolbar.tsx', '../../ports', true))).toBe(
+			true,
+		)
+		expect(
+			uiImportsPort(importOf('layouts/daily/ui/DayPage.tsx', '../../../ports/IdAccess')),
+		).toBe(true)
+		expect(uiImportsPort(importOf('ui/sidebar/ProjectToolbar.tsx', '../useCases'))).toBe(false)
+		expect(violations(uiImportsPort)).toEqual([])
+	})
+
+	it('and the repositories, and the files above the layers, alone import from ports/', () => {
+		const port = '../../ports/EnvironmentAccess'
+		expect(portImportedOutsideUseCases(importOf('layouts/weekly/pages.ts', port, true))).toBe(
+			true,
+		)
+		expect(
+			portImportedOutsideUseCases(importOf('workspace/Workspace.ts', '../ports', true)),
+		).toBe(true)
+		const allowed = [
+			importOf('workspace/useCases/createProject.ts', '../../ports', true),
+			importOf(
+				'workspace/useCases/shared/workspaceStore.ts',
+				'../../../ports/WorkspaceAccess',
+			),
+			importOf('preferences/storage.ts', '../ports/PreferencesAccess', true),
+			importOf('main.tsx', './ports'),
+		]
+		for (const i of allowed) expect(portImportedOutsideUseCases(i), i.file).toBe(false)
+		expect(violations(portImportedOutsideUseCases)).toEqual([])
+	})
+
+	it('alone call the repositories, the file formats and the reducer, which ui/ imports no value of', () => {
+		const ui = 'ui/components/AppErrorBoundary.tsx'
+		expect(uiBypassesUseCases(importOf(ui, '../../workspace/storage'))).toBe(true)
+		expect(uiBypassesUseCases(importOf(ui, '../../workspace/workspaceReducer'))).toBe(true)
+		expect(uiBypassesUseCases(importOf(ui, '../../workspace/projectFile', true))).toBe(false)
+		expect(uiBypassesUseCases(importOf(ui, '../../workspace/useCases'))).toBe(false)
+		expect(violations(uiBypassesUseCases)).toEqual([])
+	})
+
+	it('apply the reducer through the store alone', () => {
+		const useCase = 'workspace/useCases/createProject.ts'
+		expect(reducerOutsideStore(importOf(useCase, '../workspaceReducer'))).toBe(true)
+		expect(reducerOutsideStore(importOf(useCase, '../workspaceReducer', true))).toBe(false)
+		expect(reducerOutsideStore(importOf(STORE, '../../workspaceReducer'))).toBe(false)
+		expect(violations(reducerOutsideStore)).toEqual([])
+	})
+
+	it('import no other use case but for its types, and the shared steps import none', () => {
+		const useCase = 'workspace/useCases/createProject.ts'
+		expect(useCaseImportsUseCase(importOf(useCase, './deleteProject'))).toBe(true)
+		expect(useCaseImportsUseCase(importOf(useCase, './index'))).toBe(true)
+		expect(useCaseImportsUseCase(importOf(useCase, '../../preferences/useCases'))).toBe(true)
+		expect(useCaseImportsUseCase(importOf(STORE, '../createProject', true))).toBe(true)
+		const allowed = [
+			importOf(useCase, './deleteProject', true),
+			importOf(useCase, './shared/workspaceStore'),
+			importOf('workspace/useCases/index.ts', './createProject'),
+		]
+		for (const i of allowed) expect(useCaseImportsUseCase(i), i.specifier).toBe(false)
+		expect(violations(useCaseImportsUseCase)).toEqual([])
 	})
 })
 

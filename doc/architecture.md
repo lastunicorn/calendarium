@@ -15,13 +15,13 @@ The words used for each concept are in the [glossary](glossary.md); why the main
 
 ## Layers
 
-Six folders, from the bottom up: `core` ← `ports` ← `layouts` ← `workspace` ← `preferences` ← `ui`, each one bounded context but `ports`, which holds what the app needs from outside it ([below](#srcports)). Each imports only the folders below it, and only `ui/` uses React (a layout's UI, in `layouts/<layout-id>/ui/`, is `ui/`). Above `ports/`, a port is imported for its types only, except by `main.tsx`, the composition root, which alone picks the adapters (`BROWSER_PORTS`); `ui/` imports nothing from `ports/`, reaching the ports only through the use cases ([below](#use-cases)), though the layers test doesn't check that yet.
+Six folders, from the bottom up: `core` ← `ports` ← `layouts` ← `workspace` ← `preferences` ← `ui`, each one bounded context but `ports`, which holds what the app needs from outside it ([below](#srcports)). Each imports only the folders below it, and only `ui/` uses React (a layout's UI, in `layouts/<layout-id>/ui/`, is `ui/`). Above `ports/`, a port is imported for its types only, except by `main.tsx`, the composition root, which alone picks the adapters (`BROWSER_PORTS`); `ui/` imports nothing from `ports/`, reaching the ports only through the use cases ([below](#use-cases), [the layers test](#the-layers-test)).
 
 The app follows a [general architecture](architecture-general/my-desired-architecture.md) (ports and adapters, one module per use case, a pure domain), adjusted where it doesn't pay here: [ADR 0016](adr/0016-use-cases-between-the-ui-and-the-domain.md) records each adjustment and why.
 
 ## Use cases
 
-What the app does is in use cases, between the UI and the domain, in the context they act on (`workspace/useCases/`, `preferences/useCases/`), one module each, named after the action, what several share in `useCases/shared/`. See [ADR 0016](adr/0016-use-cases-between-the-ui-and-the-domain.md).
+What the app does is in use cases, between the UI and the domain, in the context they act on (`workspace/useCases/`, `preferences/useCases/`), one module each, named after the action, what several share in `useCases/shared/`: a use case calls no other, and the shared steps call none ([the layers test](#the-layers-test)). See [ADR 0016](adr/0016-use-cases-between-the-ui-and-the-domain.md).
 
 - A use case is a plain function taking what it needs, the store and the ports (`{ store } & Pick<Ports, …>`, `Ports` imported for its type), then its input: it does what needs a port or a decision outside the domain's rules (a new id, the environment now, the project chosen next), applies the command and gives its outcome (`createProject` the new id, `deleteProject` the project to choose next), naming the expected failures (`openProjectFile`'s `rejected`, worded by the UI). A query (`layoutDefaults`) gives data and changes nothing.
 - A flow waiting for the user is split at the question: `openProjectFile` reads a file and imports its project, unless the store's workspace, once the file is read, keeps a project with its id; it then gives back that project and an opaque `PendingImport`, which the UI holds while it asks, and gives to `confirmOverwrite` once the user confirms. Both entry points share the opaque type, so they are one module.
@@ -37,6 +37,17 @@ Each layout is one unit, like a plugin of the host (everything outside the layou
 ## The layers test
 
 `src/layers.test.ts` fails on any import that breaks these rules (`from '…'`, as an import or an export, `import '…'` or `import('…')`; one is of types only when it says `import type` or `export type`, or marks each of its names `type`), and on a layout folder not named after an id in `LAYOUT_IDS`. It lists the files with `import.meta.glob`, so `vite.config.ts` keeps Vitest from caching such a module (`freshGlobs`), which would otherwise miss files added since.
+
+It keeps the use cases between the UI and the rest ([Use cases](#use-cases)), each rule first shown failing on an example import, then checked on every file, tests and their helpers in `src/test/` exempt:
+
+| Imports from `ports/`           | Who                                                                                                           |
+| ------------------------------- | ------------------------------------------------------------------------------------------------------------- |
+| Anything, the adapters included | `ports/` itself, and the files above the layers (`main.tsx`, the composition root, `appUseCases.ts`)          |
+| Types only                      | The use cases (`<context>/useCases/`) and the repositories (`workspace/storage.ts`, `preferences/storage.ts`) |
+| Nothing                         | Everything else: `layouts/`, the rest of `workspace/` and `preferences/`, `ui/` (a layout's `ui/` included)   |
+
+- `ui/` imports no value from what only the use cases call: the repositories, the file formats (`workspace/projectFile`, `projectDocument`, `legacy`, `migrations`) and `workspaceReducer`, whose value only the workspace store imports, as it alone applies the commands.
+- A use case imports no other, its context's entry point included, but for its types; the shared steps (`useCases/shared/`) import no use case; the entry points (`useCases/index.ts`), which bind them, import them all.
 
 It also fails on a read of the environment outside the files allowed to make it, looked for in code, not in comments or strings, tests and their helpers in `src/test/` exempt:
 
