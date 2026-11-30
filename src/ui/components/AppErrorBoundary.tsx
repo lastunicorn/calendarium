@@ -9,7 +9,12 @@ import styles from './AppErrorBoundary.module.css'
 interface AppErrorBoundaryProps {
 	/** Reloads the page; a prop so tests can see it called, `location.reload` being unmockable in jsdom. */
 	reload?: () => void
-	children: ReactNode
+	/**
+	 * An error that kept the app from starting, before anything rendered (making its use cases, in
+	 * `main.tsx`), shown at once in place of the children.
+	 */
+	error?: unknown
+	children?: ReactNode
 }
 
 interface AppErrorBoundaryState {
@@ -22,10 +27,16 @@ function reloadPage() {
 	location.reload()
 }
 
+/** `error` as an `Error`, whatever was thrown, for its message. */
+function asError(error: unknown): Error {
+	return error instanceof Error ? error : new Error(String(error))
+}
+
 /**
  * Catches an error anywhere in the app, which would otherwise leave a blank page, and says the
  * projects are safe: it offers to reload, and to save each stored project to a file, so they can
- * be rescued even when reloading fails the same way. The preview has its own boundary
+ * be rescued even when reloading fails the same way. Given an error that kept the app from
+ * starting (`error`), it shows it the same way, at once. The preview has its own boundary
  * (`PreviewErrorBoundary`), which keeps the sidebar working.
  */
 export class AppErrorBoundary extends Component<AppErrorBoundaryProps, AppErrorBoundaryState> {
@@ -34,10 +45,13 @@ export class AppErrorBoundary extends Component<AppErrorBoundaryProps, AppErrorB
 	static contextType = UseCasesContext
 	declare context: ContextType<typeof UseCasesContext>
 
-	state: AppErrorBoundaryState = { error: null, projects: [] }
+	state: AppErrorBoundaryState = {
+		error: this.props.error === undefined ? null : asError(this.props.error),
+		projects: [],
+	}
 
 	static getDerivedStateFromError(error: unknown): Partial<AppErrorBoundaryState> {
-		return { error: error instanceof Error ? error : new Error(String(error)) }
+		return { error: asError(error) }
 	}
 
 	// The projects are read here, not above: a static method can't reach the use cases.

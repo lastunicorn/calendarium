@@ -88,6 +88,22 @@ describe('AppErrorBoundary', () => {
 		expect(screen.queryByRole('list')).toBeNull()
 	})
 
+	it('shows an error that kept the app from starting, offering to reload, nothing to save', () => {
+		const reload = vi.fn()
+		render(<AppErrorBoundary error={new Error('Loading broke')} reload={reload} />)
+		const alert = screen.getByRole('alert')
+		expect(within(alert).getByRole('heading').textContent).toBe('Calendarium stopped working')
+		expect(within(alert).getByText('Loading broke')).toBeDefined()
+		fireEvent.click(screen.getByRole('button', { name: 'Reload' }))
+		expect(reload).toHaveBeenCalledOnce()
+		expect(screen.queryByRole('list')).toBeNull()
+	})
+
+	it('shows what was thrown when it isn’t an Error', () => {
+		render(<AppErrorBoundary error="Storage broke" />)
+		expect(within(screen.getByRole('alert')).getByText('Storage broke')).toBeDefined()
+	})
+
 	it('lists no projects when none are stored', () => {
 		renderBroken()
 		expect(screen.queryByRole('list')).toBeNull()
